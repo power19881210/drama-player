@@ -22,11 +22,20 @@
   <div class="topbtns">
     <button id="stopAll" class="b red">■ 全部停止</button>
     <button id="fadeAll" class="b purple">全部淡出</button>
+    <button id="lockBtn" class="b icon" aria-label="鎖定">🔓</button>
     <button id="layoutBtn" class="b icon" aria-label="切換版面">⊞</button>
     <button id="setBtn" class="b icon" aria-label="設定">⚙</button>
   </div>
 </header>
 
+<div id="orderBar" hidden>
+  <span class="otxt">調整順序：先點要移動的音軌，再點要放的位置</span>
+  <span class="obtns">
+    <button id="orderCancel" class="b small">✕ 取消還原</button>
+    <button id="orderDone" class="b small blue">完成</button>
+    <button id="orderLock" class="b small green">✓ 確認並鎖定</button>
+  </span>
+</div>
 <main id="tracks"></main>
 
 <footer id="sebar">

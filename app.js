@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.2';
+const VERSION = '1.3';
 const TRACKS = 20, SES = 10;
 const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', '3gp', 'mkv'];
 const BUILTIN_SE = [
@@ -159,7 +159,7 @@ class Track {
     this.bStop = el('button', 'b', '■');
     this.bLoop = el('button', 'b', '⟲');
     this.bFade = el('button', 'b fade', '淡出');
-    this.bSet = el('button', 'b', '⚙');
+    this.bSet = el('button', 'b set', '⚙');
     const vol = el('div', 'vol');
     this.volIn = el('input'); this.volIn.type = 'range'; this.volIn.min = 0; this.volIn.max = 100;
     this.volLbl = el('span');
@@ -168,7 +168,8 @@ class Track {
     const seek = this.seekEl = el('div', 'seek');
     this.segEl = el('div', 'seg'); this.fillEl = el('div', 'fill'); this.mkS = el('div', 'mk'); this.mkE = el('div', 'mk'); this.knob = el('div', 'knob');
     seek.append(el('div', 'tr'), this.segEl, this.fillEl, this.mkS, this.mkE, this.knob);
-    card.append(this.numEl, this.titleEl, this.timeEl, ctl, seek);
+    this.rHint = el('div', 'rhint');
+    card.append(this.numEl, this.titleEl, this.timeEl, ctl, seek, this.rHint);
 
     // compact tile for the fit-all layout
     const tile = this.tile = el('div', 'tile');
@@ -180,26 +181,30 @@ class Track {
     const tStop = el('button', null, '■'), tFade = el('button', null, '淡出'), tMore = el('button', null, '⋯');
     tb.append(tStop, tFade, tMore);
     this.tBar = el('i'); const bar = el('div', 'tbar'); bar.append(this.tBar);
-    tile.append(th, this.tTitle, this.tTime, tb, bar);
+    this.tHint = el('div', 'rhint');
+    tile.append(th, this.tTitle, this.tTime, tb, bar, this.tHint);
+    // in 調整順序 mode every tap on a card / tile picks or drops it
+    const grab = e => { if (!reordering) return; e.preventDefault(); e.stopImmediatePropagation(); reorderClick(this.i); };
+    card.addEventListener('click', grab, true); tile.addEventListener('click', grab, true);
     tStop.onclick = e => { e.stopPropagation(); this.stop(); };
     tFade.onclick = e => { e.stopPropagation(); this.fadeOut(); };
     tMore.onclick = e => { e.stopPropagation(); trackActions(this); };
     let lp = 0, longed = false;
     tile.addEventListener('pointerdown', e => {
-      if (e.target.closest('button')) return;
+      if (reordering || e.target.closest('button')) return;
       longed = false; lp = setTimeout(() => { longed = true; if (navigator.vibrate) navigator.vibrate(25); trackActions(this); }, 550);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => tile.addEventListener(ev, () => clearTimeout(lp)));
     tile.addEventListener('contextmenu', e => e.preventDefault());
     tile.addEventListener('click', e => {
-      if (e.target.closest('button')) return;
+      if (reordering || e.target.closest('button')) return;
       if (longed) { longed = false; return; }
       this.toggle();
     });
 
     this.bPlay.onclick = () => this.toggle();
     this.bStop.onclick = () => this.stop();
-    this.bLoop.onclick = () => { this.c.repeat = !this.c.repeat; saveSoon(); this.render(); };
+    this.bLoop.onclick = () => { if (lockedMsg()) return; this.c.repeat = !this.c.repeat; saveSoon(); this.render(); };
     this.bFade.onclick = () => this.fadeOut();
     this.bSet.onclick = () => trackDialog(this);
     this.titleEl.onclick = () => { if (!this.c.fileId) trackDialog(this); };
@@ -343,9 +348,12 @@ class Track {
     this.volIn.value = c.volume; this.volLbl.textContent = c.volume + '%';
     // tile
     this.tile.className = 'tile' + (has ? '' : ' empty') + (this.active ? ' ' + (this.fading ? 'fading' : this.state) : '');
-    this.tTitle.textContent = has ? ((isVideoName(c.fileName) ? '[影片] ' : '') + (c.title || stem(c.fileName))) : '（空白）長按設定';
+    this.tTitle.textContent = has ? ((isVideoName(c.fileName) ? '[影片] ' : '') + (c.title || stem(c.fileName))) : (reordering ? '（空白）' : '（空白）長按設定');
     this.tLoop.style.display = c.repeat ? '' : 'none';
     this.tMark.textContent = this.state === 'playing' ? '▶' : this.state === 'paused' ? '❚❚' : '';
+    const picked = reordering && pickedTrack === this.i;
+    this.card.classList.toggle('picked', picked); this.tile.classList.toggle('picked', picked);
+    this.rHint.textContent = this.tHint.textContent = picked ? '已選取 → 點要放的位置' : (pickedTrack >= 0 ? '放到這裡' : '點一下選取');
     this.renderTime(); this.renderSeek();
   }
 
@@ -547,8 +555,9 @@ function trackActions(t) {
     const play = btn('', 'green', async () => { await t.toggle(); upd(); });
     const stop = btn('■ 停止', '', () => { t.stop(); upd(); });
     const fade = btn('淡出', 'purple', () => { t.fadeOut(); upd(); });
-    const loop = btn('⟲ 循環', '', () => { c.repeat = !c.repeat; saveSoon(); t.render(); upd(); });
+    const loop = btn('⟲ 循環', '', () => { if (lockedMsg()) return; c.repeat = !c.repeat; saveSoon(); t.render(); upd(); });
     const set = btn('⚙ 設定', '', () => { closeSheet(); trackDialog(t); });
+    if (scene().locked) set.style.display = 'none';
     b1.append(play, stop, fade); b2.append(loop, set);
     const vl = el('div', 'lbl2'); const vt = el('span'); vl.append(el('span', null, '音量'), vt);
     const vol = el('input'); vol.type = 'range'; vol.min = 0; vol.max = 100; vol.value = c.volume;
@@ -570,7 +579,7 @@ function trackActions(t) {
 }
 function updateHeader() {
   const n = cfg.scenes.length;
-  $('#sceneBtn').textContent = '場次：' + scene().name + (n > 1 ? `（${cfg.current + 1}/${n}）` : '') + ' ▾';
+  $('#sceneBtn').textContent = (scene().locked ? '🔒 ' : '') + '場次：' + scene().name + (n > 1 ? `（${cfg.current + 1}/${n}）` : '') + ' ▾';
   document.title = '戲劇音樂播放台 — ' + scene().name;
 }
 function applyZoom() { document.documentElement.style.setProperty('--fs', ZOOMS[clamp(cfg.textSize | 0, 0, 2)][0] + 'px'); if (typeof fitGrid === 'function') requestAnimationFrame(fitGrid); }
@@ -584,10 +593,74 @@ $('#sceneBtn').onclick = () => sceneMenu();
 function bindScene() {
   se.forEach(releaseSe);
   tracks.forEach(t => t.rebind());
-  renderSe(); updateHeader(); saveSoon();
+  renderSe(); updateHeader(); updateLockUi(); saveSoon();
   preloadAll();
 }
 async function preloadAll() { for (const t of tracks) { try { await t.preload(); } catch (e) { } } }
+
+/* ------------------------------------------------------------------ 調整順序 / 鎖定 */
+let reordering = false, pickedTrack = -1, orderSnapshot = null;
+function lockedMsg() {
+  if (!scene().locked) return false;
+  toast('此場次已鎖定，要修改請先按上方 🔒 解鎖');
+  return true;
+}
+function updateLockUi() {
+  const L = !!scene().locked;
+  document.body.classList.toggle('locked', L);
+  const b = $('#lockBtn'); b.textContent = L ? '🔒' : '🔓'; b.classList.toggle('amber', L);
+  b.title = L ? '已鎖定：只能播放。按一下解鎖' : '確認並鎖定此場次';
+  updateHeader();
+}
+async function toggleLock() {
+  if (reordering) return;
+  const sc = scene();
+  if (sc.locked) {
+    if (!(await confirmBox(`解除「${sc.name}」的鎖定？\n解鎖後可以修改音軌、順序與音效。`, '解鎖'))) return;
+    sc.locked = false;
+  } else {
+    if (!(await confirmBox(`確認「${sc.name}」目前的音軌與順序，並鎖定？\n\n鎖定後仍可播放、停止、淡出、調音量，\n但不能更換檔案、改名稱、調整順序或修改音效。`, '確認並鎖定'))) return;
+    sc.locked = true;
+  }
+  updateLockUi(); tracks.forEach(t => t.render()); saveNow();
+}
+$('#lockBtn').onclick = toggleLock;
+
+async function startReorder() {
+  if (reordering || lockedMsg()) return;
+  if (tracks.some(t => t.active) && !(await confirmBox('調整順序前需要先停止所有音軌，確定嗎？', '停止並繼續'))) return;
+  stopAll();
+  orderSnapshot = scene().tracks.slice();
+  reordering = true; pickedTrack = -1;
+  document.body.classList.add('reorder'); $('#orderBar').hidden = false;
+  tracks.forEach(t => t.render());
+  requestAnimationFrame(fitGrid);
+}
+function reorderClick(i) {
+  if (pickedTrack < 0) pickedTrack = i;
+  else if (pickedTrack === i) pickedTrack = -1;
+  else {
+    const arr = scene().tracks, item = arr.splice(pickedTrack, 1)[0];
+    arr.splice(i, 0, item);
+    pickedTrack = -1;
+    tracks.forEach(t => t.rebind());
+  }
+  tracks.forEach(t => t.render());
+}
+async function endReorder(keep, lockAfter) {
+  if (!reordering) return;
+  if (lockAfter && !(await confirmBox(`確認這個順序，並鎖定「${scene().name}」？\n\n鎖定後只能播放，不能修改；需要時可以再解鎖。`, '確認並鎖定'))) return;
+  if (!keep && orderSnapshot) scene().tracks = orderSnapshot;
+  reordering = false; pickedTrack = -1; orderSnapshot = null;
+  document.body.classList.remove('reorder'); $('#orderBar').hidden = true;
+  if (lockAfter) scene().locked = true;
+  tracks.forEach(t => t.rebind());
+  updateLockUi(); saveNow(); preloadAll();
+  requestAnimationFrame(fitGrid);
+}
+$('#orderLock').onclick = () => endReorder(true, true);
+$('#orderDone').onclick = () => endReorder(true, false);
+$('#orderCancel').onclick = () => endReorder(false, false);
 
 function tickAll() { const now = performance.now(); for (const t of tracks) t.tick(now); for (const s of se) if (s.state === 'playing' && s.audio && s.audio.duration) s.bar.style.width = `calc(${(s.audio.currentTime / s.audio.duration) * 100}% - 8px)`; }
 
@@ -657,6 +730,7 @@ function pickFiles(accept, multiple) {
 }
 
 function trackDialog(t) {
+  if (lockedMsg()) return;
   if (t.active) { toast('此音軌使用中，請先停止再設定'); return; }
   const c = t.c;
   const d = { fileId: c.fileId, fileName: c.fileName };
@@ -706,6 +780,7 @@ function trackDialog(t) {
 }
 
 function seDialog() {
+  if (lockedMsg()) return;
   const sc = scene();
   const rows = sc.se.map(x => ({ ...x }));
   openSheet(sh => {
@@ -779,7 +854,12 @@ function sceneMenu() {
     add('下移目前場次', () => moveScene(1));
     add('刪除目前場次', deleteSceneCmd);
     m.append(el('hr'));
-    add('⇩ 匯入電腦版場次（.zip 或多個檔案）…', importCmd);
+    add(scene().locked ? '⇅ 調整音軌順序（已鎖定，請先解鎖）' : '⇅ 調整音軌順序', startReorder);
+    add(scene().locked ? '🔓 解除鎖定…' : '🔒 確認並鎖定此場次…', toggleLock);
+    m.append(el('hr'));
+    add('💾 匯出全部場次（含音樂，存成一個 zip）…', () => exportCmd(true));
+    add('💾 匯出目前場次（含音樂）…', () => exportCmd(false));
+    add('⇩ 匯入場次（手機版或電腦版匯出的 zip）…', importCmd);
     sh.append(m);
   });
 }
@@ -789,6 +869,7 @@ async function confirmStop() {
   return confirmBox('目前有音軌正在播放，切換會全部停止，確定嗎？', '停止並繼續');
 }
 async function switchScene(i) {
+  if (reordering) return;
   if (i < 0 || i >= cfg.scenes.length || i === cfg.current) return;
   if (!(await confirmStop())) return;
   stopAll(); cfg.current = i; bindScene();
@@ -807,6 +888,7 @@ async function copySceneCmd() {
   cfg.scenes.splice(cfg.current + 1, 0, cloneScene(scene(), n)); cfg.current++; bindScene();
 }
 async function renameSceneCmd() {
+  if (lockedMsg()) return;
   const n = await ask('重新命名場次', scene().name); if (!n) return;
   scene().name = n; updateHeader(); saveSoon();
 }
@@ -815,6 +897,7 @@ function moveScene(d) {
   [cfg.scenes[i], cfg.scenes[j]] = [cfg.scenes[j], cfg.scenes[i]]; cfg.current = j; updateHeader(); saveSoon();
 }
 async function deleteSceneCmd() {
+  if (lockedMsg()) return;
   if (cfg.scenes.length <= 1) { toast('至少要保留一個場次'); return; }
   if (!(await confirmBox(`確定刪除場次「${scene().name}」？\n（場次裡的音樂檔也會從 App 中移除）`, '刪除'))) return;
   stopAll();
@@ -834,7 +917,7 @@ function parseIni(text) {
     const k = line.slice(0, eq).trim(), v = line.slice(eq + 1);
     const sm = sec.match(/^Scene(\d+)(?:\.(Track|SE)(\d+))?$/); if (!sm) continue;
     const sc = at(+sm[1] - 1);
-    if (!sm[2]) { if (k === 'Name') sc.name = v; continue; }
+    if (!sm[2]) { if (k === 'Name') sc.name = v; else if (k === 'Locked') sc.locked = v === '1'; continue; }
     const n = +sm[3] - 1;
     if (sm[2] === 'Track' && n >= 0 && n < TRACKS) {
       const t = sc.tracks[n];
@@ -882,7 +965,7 @@ async function importCmd() {
         iniTexts.push({ text: await f.text(), dir: '' });
       } else addSrc(f.name, f.name, () => Promise.resolve(f));
     }
-    if (!iniTexts.length) { info('匯入場次', '沒有找到場次檔（.vpscene）。\n\n請在電腦版按「場次 > 匯出全部場次」或「匯出成可攜版」，把產生的資料夾壓縮成 zip（右鍵 > 傳送到 > 壓縮的資料夾），再把 zip 傳到手機匯入。'); return; }
+    if (!iniTexts.length) { info('匯入場次', '沒有找到場次檔（.vpscene）。\n\n請選擇手機版「匯出全部場次」產生的 zip，或\n\n請在電腦版按「場次 > 匯出全部場次」或「匯出成可攜版」，把產生的資料夾壓縮成 zip（右鍵 > 傳送到 > 壓縮的資料夾），再把 zip 傳到手機匯入。'); return; }
 
     const stored = new Map(); let missing = [], added = [];
     const resolve = async (path, dir) => {
@@ -923,6 +1006,83 @@ async function importCmd() {
     info('匯入失敗', '無法讀取檔案：' + (e.message || e) + '\n\n請確認選的是電腦版匯出資料夾壓縮成的 zip。');
   }
 }
+/* ------------------------------------------------------------------ export (same zip format as the PC version) */
+function iniEscape(v) { return String(v == null ? '' : v).replace(/[\r\n]+/g, ' '); }
+async function exportCmd(all) {
+  const scenes = all ? cfg.scenes : [scene()];
+  toast('打包中，請稍候…');
+  try {
+    const zip = new JSZip();
+    const used = new Map(), names = new Set();
+    let missing = 0, count = 0;
+    const pack = async (fileId, fileName) => {
+      if (!fileId) return '';
+      if (fileId.startsWith('builtin:')) return 'SE\\' + fileId.slice(8);
+      if (used.has(fileId)) return used.get(fileId);
+      const rec = await DB.get(fileId);
+      if (!rec) { missing++; return ''; }
+      let n = baseName(fileName || rec.name || 'audio'), k = 2;
+      const dot = n.lastIndexOf('.'), st = dot > 0 ? n.slice(0, dot) : n, ext = dot > 0 ? n.slice(dot) : '';
+      while (names.has(n.toLowerCase())) n = `${st} (${k++})${ext}`;
+      names.add(n.toLowerCase());
+      zip.file('media/' + n, rec.blob, { binary: true });
+      count++;
+      const rel = 'media\\' + n; used.set(fileId, rel); return rel;
+    };
+    const f = x => (Math.round((x || 0) * 1000) / 1000).toString();
+    let ini = '\uFEFF; 戲劇音樂播放台 場次檔 — 在播放台按「場次 > 匯入場次」選擇這個 zip\r\n';
+    for (let i = 0; i < scenes.length; i++) {
+      const sc = scenes[i], pre = 'Scene' + (i + 1);
+      ini += `\r\n[${pre}]\r\nName=${iniEscape(sc.name)}\r\n` + (sc.locked ? 'Locked=1\r\n' : '');
+      for (let t = 0; t < TRACKS; t++) {
+        const tr = sc.tracks[t]; if (!tr.fileId && !tr.title) continue;
+        ini += `[${pre}.Track${t + 1}]\r\nFile=${await pack(tr.fileId, tr.fileName)}\r\nTitle=${iniEscape(tr.title)}\r\nStart=${f(tr.start)}\r\nEnd=${f(tr.end)}\r\nVolume=${tr.volume}\r\nRepeat=${tr.repeat ? 1 : 0}\r\n`;
+      }
+      for (let e = 0; e < SES; e++) {
+        const x = sc.se[e]; if (!x.fileId && !x.name) continue;
+        ini += `[${pre}.SE${e + 1}]\r\nName=${iniEscape(x.name)}\r\nFile=${await pack(x.fileId, x.fileName)}\r\n`;
+      }
+    }
+    zip.file('場次.vpscene', ini);
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });   // music is already compressed
+    const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    const fname = (all ? '戲劇音樂播放台_全部場次_' : '戲劇音樂播放台_' + scene().name.replace(/[\\/:*?"<>|]/g, '_') + '_') + stamp + '.zip';
+    const ok = await saveBlob(blob, fname);
+    if (ok) info('匯出完成', `已匯出 ${scenes.length} 個場次、${count} 個音樂檔（約 ${Math.max(1, Math.round(blob.size / 1048576))} MB）。\n\n檔名：${fname}\n\n在任何一台裝置（電腦版、手機、平板）按「場次 > 匯入場次」選這個 zip 就能還原。` + (missing ? `\n\n有 ${missing} 個音樂檔已遺失，沒有放進去。` : ''));
+  } catch (e) { info('匯出失敗', (e.message || String(e)) + '\n\n可能是儲存空間不足，可以改成只匯出目前場次。'); }
+}
+
+/** save a blob: Android app → system "save as" dialog; phones/tablets → share sheet; computers → download */
+async function saveBlob(blob, name) {
+  if (window.Android && Android.saveBegin) return androidSave(blob, name);
+  const file = new File([blob], name, { type: 'application/zip' });
+  const touch = matchMedia('(pointer:coarse)').matches;
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
+}
+let androidSaveWait = null;
+window.onAndroidSave = ok => { const f = androidSaveWait; androidSaveWait = null; if (f) f(ok); };
+async function androidSave(blob, name) {
+  const ok = await new Promise(res => { androidSaveWait = res; Android.saveBegin(name); });
+  if (!ok) return false;
+  const CH = 768 * 1024;
+  for (let p = 0; p < blob.size; p += CH) {
+    const b64 = await new Promise((res, rej) => {
+      const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob.slice(p, p + CH));
+    });
+    if (!Android.saveChunk(b64)) { Android.saveEnd(); throw new Error('寫入檔案失敗'); }
+  }
+  if (!Android.saveEnd()) throw new Error('寫入檔案失敗');
+  return true;
+}
+
 function guessType(n) {
   const e = n.split('.').pop();
   return ({ mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', flac: 'audio/flac', wma: 'audio/x-ms-wma',
@@ -931,6 +1091,7 @@ function guessType(n) {
 
 /* ------------------------------------------------------------------ Android back button */
 window.handleBack = function () {
+  if (reordering && $('#modal').hidden) { endReorder(false, false); return true; }
   if (!$('#modal').hidden) { closeSheet(); return true; }
   if (!$('#videoLayer').hidden) { if (videoOwner) videoOwner.stop(); else hideVideo(); return true; }
   return false;
@@ -972,7 +1133,7 @@ function setupWebApp() {
   try { await DB.open(); } catch (e) { info('錯誤', '無法開啟儲存空間：' + e.message); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   buildTracks(); buildSe();
-  tracks.forEach(t => t.render()); renderSe(); updateHeader(); applyLayout();
+  tracks.forEach(t => t.render()); renderSe(); updateHeader(); updateLockUi(); applyLayout();
   setInterval(tickAll, 100);
   setupWebApp();
   preloadAll();

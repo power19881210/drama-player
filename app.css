@@ -164,3 +164,22 @@ body.fit .se{min-height:2.7em}
   body.fit .sehead .lbl{display:none}
   body.fit #sevol{width:5em}
 }
+
+/* ---------- 調整順序 / 鎖定 ---------- */
+.b.amber{background:var(--amber);color:#000}
+body.locked .card .ctl .set{display:none}
+#orderBar{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;background:#1e3456;padding:.5em .7em;border-bottom:1px solid var(--blue)}
+#orderBar[hidden]{display:none}
+#orderBar .otxt{flex:1 1 14em;font-weight:700;color:#fff}
+#orderBar .obtns{display:flex;gap:.4em;flex-wrap:wrap}
+.rhint{display:none}
+body.reorder .card .ctl,body.reorder .card .seek,body.reorder .card .time{display:none}
+body.reorder .card{grid-template-areas:"num title time";border-style:dashed;cursor:pointer}
+body.reorder .card .rhint{display:block;grid-area:time;color:var(--amber);font-size:.85em;white-space:nowrap}
+body.reorder .card *,body.reorder .tile *{pointer-events:none}
+body.reorder .tile{border-style:dashed}
+body.reorder .tile .tbtns,body.reorder .tile .tti{display:none}
+body.reorder .tile .rhint{display:block;color:var(--amber);font-size:.85em;margin-top:auto}
+.card.picked,.tile.picked{background:#1e3456;border:2px solid var(--blue);border-style:solid}
+.card.picked .rhint,.tile.picked .rhint{color:#8fc0ff}
+.card.picked .num,.tile.picked .tn{background:var(--blue);color:#fff}
