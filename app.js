@@ -1,7 +1,9 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.5';
-const TRACKS = 20, SES = 10;
+const VERSION = '1.6';
+// edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
+const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
+const TRACKS = ED.tracks, SES = 10;
 const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', '3gp', 'mkv'];
 const BUILTIN_SE = [
   ['鼓掌', 'long_clapping.mp3'], ['群笑', 'Freesound.org-Laugh_13.mp3'], ['喔！', 'people_people-shout-oo1.mp3'],
@@ -36,7 +38,7 @@ const DB = {
   db: null,
   open() {
     return new Promise((res, rej) => {
-      const r = indexedDB.open('dramaplayer', 1);
+      const r = indexedDB.open('dramaplayer' + ED.id, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
       r.onsuccess = () => { this.db = r.result; res(); };
       r.onerror = () => rej(r.error);
@@ -110,7 +112,7 @@ function cloneScene(s, name) { const c = JSON.parse(JSON.stringify(s)); c.name =
 
 let cfg;
 function loadCfg() {
-  try { cfg = JSON.parse(localStorage.getItem('dp_config') || 'null'); } catch (e) { cfg = null; }
+  try { cfg = JSON.parse(localStorage.getItem('dp_config' + ED.id) || 'null'); } catch (e) { cfg = null; }
   if (!cfg || !Array.isArray(cfg.scenes) || !cfg.scenes.length) {
     const s = newScene('預設場次'); defaultSe(s);
     cfg = { scenes: [s], current: 0, seVolume: 90, fadeSeconds: 3, textSize: 0, layout: 'auto' };
@@ -124,7 +126,7 @@ function loadCfg() {
 }
 let saveTimer = 0;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
-function saveNow() { clearTimeout(saveTimer); try { localStorage.setItem('dp_config', JSON.stringify(cfg)); } catch (e) { toast('設定儲存失敗：' + e.message); } gcSoon(); }
+function saveNow() { clearTimeout(saveTimer); try { localStorage.setItem('dp_config' + ED.id, JSON.stringify(cfg)); } catch (e) { toast('設定儲存失敗：' + e.message); } gcSoon(); }
 const scene = () => cfg.scenes[cfg.current];
 
 /* remove stored files no scene refers to any more */
@@ -851,7 +853,7 @@ function settingsDialog() {
     const sel = el('select'); ZOOMS.forEach((z, i) => { const o = el('option', null, z[1]); o.value = i; sel.appendChild(o); }); sel.value = cfg.textSize | 0;
     sh.append(row('文字大小', sel));
     const lay = el('select');
-    [['auto', '自動（平板一頁全覽，手機清單）'], ['fit', '一頁全覽（20 軌一次看到）'], ['list', '清單（大按鈕）']].forEach(x => { const o = el('option', null, x[1]); o.value = x[0]; lay.appendChild(o); });
+    [['auto', '自動（平板一頁全覽，手機清單）'], ['fit', '一頁全覽（' + TRACKS + ' 軌一次看到）'], ['list', '清單（大按鈕）']].forEach(x => { const o = el('option', null, x[1]); o.value = x[0]; lay.appendChild(o); });
     lay.value = cfg.layout || 'auto';
     sh.append(row('版面', lay));
     const st = el('div', 'note', '計算儲存空間中…'); sh.append(st);
@@ -1137,7 +1139,7 @@ document.addEventListener('pointerdown', keepAwake, { once: true });
 function setupWebApp() {
   if (!/^https?:/.test(location.protocol)) return;          // inside the Android app: nothing to do
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=' + VERSION).catch(() => { });
+    navigator.serviceWorker.register('sw.js?v=' + VERSION + '&e=' + ED.id).catch(() => { });
   }
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -1158,7 +1160,10 @@ function setupWebApp() {
 
 /* ------------------------------------------------------------------ start */
 (async function init() {
-  $('#ver').textContent = 'v' + VERSION;
+  $('#ver').textContent = 'v' + VERSION + (ED.label ? ' ' + ED.label : '');
+  document.documentElement.style.setProperty('--listrows', Math.ceil(TRACKS / 2));
+  document.documentElement.style.setProperty('--listrows3', Math.ceil(TRACKS / 3));
+  if (TRACKS > 20) document.body.classList.add('many');
   loadCfg(); applyZoom();
   try { await DB.open(); } catch (e) { info('錯誤', '無法開啟儲存空間：' + e.message); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
