@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.4';
+const VERSION = '1.5';
 const TRACKS = 20, SES = 10;
 const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', '3gp', 'mkv'];
 const BUILTIN_SE = [
@@ -185,9 +185,11 @@ class Track {
     // quick volume strip on the right edge + quick fade button while playing
     this.tVol = el('div', 'tvol'); this.tVolF = el('i'); this.tVol.append(this.tVolF);
     this.tFadeChip = el('button', 'tfade', '淡出');
+    this.tStopChip = el('button', 'tstop', '■ 停止');
     this.tVolLbl = el('div', 'tvlbl');
-    tile.append(th, this.tTitle, this.tTime, tb, bar, this.tHint, this.tVol, this.tFadeChip, this.tVolLbl);
+    tile.append(th, this.tTitle, this.tTime, tb, bar, this.tHint, this.tVol, this.tFadeChip, this.tStopChip, this.tVolLbl);
     this.tFadeChip.onclick = e => { e.stopPropagation(); this.fadeOut(); };
+    this.tStopChip.onclick = e => { e.stopPropagation(); this.stop(); };
     const vAt = e => { const r = this.tVol.getBoundingClientRect(); let v = 1 - (e.clientY - r.top) / r.height; v = clamp(v, 0, 1); return Math.round(v * 100); };
     const vSet = v => {
       this.c.volume = v;
@@ -546,6 +548,10 @@ function fitGrid() {
   const root = document.body.style;
   root.setProperty('--cols', best.cols); root.setProperty('--rows', best.rows);
   root.setProperty('--gap', gap + 'px'); root.setProperty('--tf', tf.toFixed(1) + 'px');
+  // quick 淡出 / 停止 buttons: never taller than ~1/3 of the tile so the centre stays a play/pause target
+  const chipH = Math.min(Math.max(30, tf * 1.9), best.h * 0.34);
+  root.setProperty('--chiph', chipH.toFixed(1) + 'px');
+  root.setProperty('--chipfs', Math.min(tf * .95, chipH * .5).toFixed(1) + 'px');
   const lineH = tf * 1.25;
   const roomy = best.h >= tf * 8.2;
   document.body.classList.toggle('roomy', roomy);
