@@ -183,3 +183,26 @@ body.reorder .tile .rhint{display:block;color:var(--amber);font-size:.85em;margi
 .card.picked,.tile.picked{background:#1e3456;border:2px solid var(--blue);border-style:solid}
 .card.picked .rhint,.tile.picked .rhint{color:#8fc0ff}
 .card.picked .num,.tile.picked .tn{background:var(--blue);color:#fff}
+
+/* ---------- 按鈕模式：快速音量條與淡出 ---------- */
+.tile{--vw:max(26px,calc(var(--tf)*1.7))}
+.tile .tvol{position:absolute;right:0;top:calc(var(--tf)*2.2);bottom:calc(var(--tf)*.8);width:var(--vw);touch-action:none;cursor:ns-resize}
+.tile .tvol::before{content:'';position:absolute;left:32%;right:32%;top:0;bottom:0;background:var(--border);border-radius:99px}
+.tile .tvol i{position:absolute;left:32%;right:32%;bottom:0;height:80%;background:var(--blue);border-radius:99px}
+.tile.empty .tvol{display:none}
+.tile .tt,.tile .tti,.tile .tbtns{margin-right:var(--vw)}
+.tile .tfade{display:none;position:absolute;right:calc(var(--vw) + 2px);bottom:calc(var(--tf)*.65);background:var(--purple);color:#fff;font-weight:700;
+  border-radius:.5em;padding:0 .7em;min-height:max(30px,calc(var(--tf)*1.9));font-size:.95em;box-shadow:0 2px 6px #0006}
+.tile.playing .tfade{display:block}
+.tile .tfade:disabled{opacity:.5}
+body.roomy .tile .tfade{display:none}
+.tile .tvlbl{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:#000a;color:#fff;
+  font-size:1.6em;font-weight:700;pointer-events:none;z-index:2}
+.tile.vdrag .tvlbl{display:flex}
+body.reorder .tile .tvol,body.reorder .tile .tfade{display:none}
+.tile:not(.playing):not(.paused) .tvol{opacity:.45}
+@media (max-width:599px){
+  body.fit .topbtns{gap:.3em}
+  body.fit .topbtns .b{padding:.3em .45em;font-size:.88em;min-width:0}
+  body.fit .topbtns .b.icon{flex:0 0 2.35em;font-size:1em}
+}

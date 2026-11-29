@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.3';
+const VERSION = '1.4';
 const TRACKS = 20, SES = 10;
 const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', '3gp', 'mkv'];
 const BUILTIN_SE = [
@@ -182,7 +182,29 @@ class Track {
     tb.append(tStop, tFade, tMore);
     this.tBar = el('i'); const bar = el('div', 'tbar'); bar.append(this.tBar);
     this.tHint = el('div', 'rhint');
-    tile.append(th, this.tTitle, this.tTime, tb, bar, this.tHint);
+    // quick volume strip on the right edge + quick fade button while playing
+    this.tVol = el('div', 'tvol'); this.tVolF = el('i'); this.tVol.append(this.tVolF);
+    this.tFadeChip = el('button', 'tfade', '淡出');
+    this.tVolLbl = el('div', 'tvlbl');
+    tile.append(th, this.tTitle, this.tTime, tb, bar, this.tHint, this.tVol, this.tFadeChip, this.tVolLbl);
+    this.tFadeChip.onclick = e => { e.stopPropagation(); this.fadeOut(); };
+    const vAt = e => { const r = this.tVol.getBoundingClientRect(); let v = 1 - (e.clientY - r.top) / r.height; v = clamp(v, 0, 1); return Math.round(v * 100); };
+    const vSet = v => {
+      this.c.volume = v;
+      if (this.media && !this.fading) setVol(this.media, v / 100);
+      this.tVolF.style.height = v + '%'; this.tVolLbl.textContent = '音量 ' + v + '%';
+      this.volIn.value = v; this.volLbl.textContent = v + '%';
+    };
+    let vdrag = false;
+    this.tVol.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      if (!this.c.fileId || reordering) return;
+      vdrag = true; this.tVol.setPointerCapture(e.pointerId); tile.classList.add('vdrag'); vSet(vAt(e));
+    });
+    this.tVol.addEventListener('pointermove', e => { if (vdrag) vSet(vAt(e)); });
+    const vEnd = () => { if (!vdrag) return; vdrag = false; tile.classList.remove('vdrag'); saveSoon(); };
+    this.tVol.addEventListener('pointerup', vEnd); this.tVol.addEventListener('pointercancel', vEnd);
+    this.tVol.addEventListener('click', e => e.stopPropagation());
     // in 調整順序 mode every tap on a card / tile picks or drops it
     const grab = e => { if (!reordering) return; e.preventDefault(); e.stopImmediatePropagation(); reorderClick(this.i); };
     card.addEventListener('click', grab, true); tile.addEventListener('click', grab, true);
@@ -191,13 +213,13 @@ class Track {
     tMore.onclick = e => { e.stopPropagation(); trackActions(this); };
     let lp = 0, longed = false;
     tile.addEventListener('pointerdown', e => {
-      if (reordering || e.target.closest('button')) return;
+      if (reordering || e.target.closest('button') || e.target.closest('.tvol')) return;
       longed = false; lp = setTimeout(() => { longed = true; if (navigator.vibrate) navigator.vibrate(25); trackActions(this); }, 550);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => tile.addEventListener(ev, () => clearTimeout(lp)));
     tile.addEventListener('contextmenu', e => e.preventDefault());
     tile.addEventListener('click', e => {
-      if (reordering || e.target.closest('button')) return;
+      if (reordering || e.target.closest('button') || e.target.closest('.tvol')) return;
       if (longed) { longed = false; return; }
       this.toggle();
     });
@@ -347,7 +369,9 @@ class Track {
     this.bFade.classList.toggle('on', this.fading);
     this.volIn.value = c.volume; this.volLbl.textContent = c.volume + '%';
     // tile
-    this.tile.className = 'tile' + (has ? '' : ' empty') + (this.active ? ' ' + (this.fading ? 'fading' : this.state) : '');
+    this.tile.className = 'tile' + (has ? '' : ' empty') + (this.active ? ' ' + (this.fading ? 'fading' : this.state) : '') + (this.tile.classList.contains('vdrag') ? ' vdrag' : '');
+    this.tVolF.style.height = c.volume + '%';
+    this.tFadeChip.disabled = this.fading;
     this.tTitle.textContent = has ? ((isVideoName(c.fileName) ? '[影片] ' : '') + (c.title || stem(c.fileName))) : (reordering ? '（空白）' : '（空白）長按設定');
     this.tLoop.style.display = c.repeat ? '' : 'none';
     this.tMark.textContent = this.state === 'playing' ? '▶' : this.state === 'paused' ? '❚❚' : '';
