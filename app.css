@@ -32,6 +32,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   -webkit-overflow-scrolling:touch}
 @media (min-width:900px){#tracks{grid-template-columns:1fr 1fr;grid-template-rows:repeat(var(--listrows,10),auto);grid-auto-flow:column}}
 @media (min-width:1300px){body.many:not(.fit) #tracks{grid-template-columns:1fr 1fr 1fr;grid-template-rows:repeat(var(--listrows3,10),auto)}}
+@media (min-width:1700px){body.many40:not(.fit) #tracks{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(10,auto)}}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:.5em .6em;display:grid;
   grid-template-columns:auto 1fr auto;grid-template-areas:"num title time" "ctl ctl ctl" "seek seek seek";gap:.35em .55em;align-items:center}
 .card.active{background:var(--panelhi);border-width:2px}

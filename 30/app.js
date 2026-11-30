@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.7';
+const VERSION = '1.8';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -536,7 +536,7 @@ function fitGrid() {
   const gap = Math.round(fs * .4);
   const W = box.clientWidth - gap * 2, H = box.clientHeight - gap * 2;
   let best = null;
-  for (let cols = 2; cols <= 7; cols++) {
+  for (let cols = 2; cols <= 10; cols++) {
     const rows = Math.ceil(TRACKS / cols);
     const w = (W - gap * (cols - 1)) / cols, h = (H - gap * (rows - 1)) / rows;
     if (w <= 0 || h <= 0) continue;
@@ -860,8 +860,9 @@ function settingsDialog() {
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { st.textContent = '已使用儲存空間：約 ' + Math.round((e.usage || 0) / 1048576) + ' MB'; }).catch(() => st.textContent = '');
     else st.textContent = '';
     sh.append(el('div', 'note', '戲劇音樂播放台 手機版 v' + VERSION + (ED.label ? '（' + ED.label + '）' : '（20 軌）') + '\n音樂檔會存在 App 裡，刪除 App 會一併刪除。'));
-    const oe = otherEdition();
-    if (oe) sh.append(row('版本', btn('⇄ ' + oe.label, 'blue', () => { closeSheet(); switchEdition(); })));
+    const oes = otherEditions();
+    if (oes.length) sh.append(row('切換版本', ...oes.map(o => btn('⇄ ' + o.label.replace('切換到 ', ''), 'blue', () => { closeSheet(); switchEdition(o); }))));
+    if (oes.length) sh.append(el('div', 'note', '各版本的場次與音樂分開存放，切換不會互相影響。'));
     const b = el('div', 'btns');
     b.append(btn('取消', '', () => closeSheet()), btn('確定', 'green', () => {
       cfg.fadeSeconds = clamp(parseInt(fade.value, 10) || 3, 1, 30);
@@ -894,8 +895,8 @@ function sceneMenu() {
     add('💾 匯出全部場次（含音樂，存成一個 zip）…', () => exportCmd(true));
     add('💾 匯出目前場次（含音樂）…', () => exportCmd(false));
     add('⇩ 匯入場次（手機版或電腦版匯出的 zip）…', importCmd);
-    const oe = otherEdition();
-    if (oe) { m.append(el('hr')); add('⇄ ' + oe.label + '（設定與音樂各自分開）', switchEdition); }
+    const oes = otherEditions();
+    if (oes.length) { m.append(el('hr')); oes.forEach(o => add('⇄ ' + o.label, () => switchEdition(o))); }
     sh.append(m);
   });
 }
@@ -1140,12 +1141,18 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 document.addEventListener('pointerdown', keepAwake, { once: true });
 
 /* ------------------------------------------------------------------ switch between the 20-track and 30-track web pages */
-function otherEdition() {
-  if (!/^https?:/.test(location.protocol)) return null;      // not available inside the Android app
-  return ED.tracks > 20 ? { url: '../', label: '切換到 20 軌一般版' } : { url: './30/', label: '切換到 30 軌特別版' };
+// all web editions live on the same site: 20 at the root, 30 at /30/, 40 at /40/
+const WEB_EDITIONS = [20, 30, 40];
+function otherEditions() {
+  if (!/^https?:/.test(location.protocol)) return [];      // not available inside the Android app
+  const base = ED.tracks > 20 ? '../' : './';
+  return WEB_EDITIONS.filter(n => n !== ED.tracks).map(n => ({
+    url: n === 20 ? base : base + n + '/',
+    label: n === 20 ? '切換到 20 軌一般版' : `切換到 ${n} 軌特別版`
+  }));
 }
-async function switchEdition() {
-  const o = otherEdition(); if (!o) return;
+async function switchEdition(o) {
+  if (!o) return;
   if (tracks.some(t => t.active) && !(await confirmBox('目前有音軌正在播放，切換版本會停止播放，確定嗎？', '停止並切換'))) return;
   stopAll(); saveNow();
   location.href = o.url;
@@ -1180,6 +1187,7 @@ function setupWebApp() {
   document.documentElement.style.setProperty('--listrows', Math.ceil(TRACKS / 2));
   document.documentElement.style.setProperty('--listrows3', Math.ceil(TRACKS / 3));
   if (TRACKS > 20) document.body.classList.add('many');
+  if (TRACKS >= 40) document.body.classList.add('many40');
   loadCfg(); applyZoom();
   try { await DB.open(); } catch (e) { info('錯誤', '無法開啟儲存空間：' + e.message); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
