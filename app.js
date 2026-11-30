@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.6';
+const VERSION = '1.7';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -859,7 +859,9 @@ function settingsDialog() {
     const st = el('div', 'note', '計算儲存空間中…'); sh.append(st);
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { st.textContent = '已使用儲存空間：約 ' + Math.round((e.usage || 0) / 1048576) + ' MB'; }).catch(() => st.textContent = '');
     else st.textContent = '';
-    sh.append(el('div', 'note', '戲劇音樂播放台 手機版 v' + VERSION + '\n音樂檔會存在 App 裡，刪除 App 會一併刪除。'));
+    sh.append(el('div', 'note', '戲劇音樂播放台 手機版 v' + VERSION + (ED.label ? '（' + ED.label + '）' : '（20 軌）') + '\n音樂檔會存在 App 裡，刪除 App 會一併刪除。'));
+    const oe = otherEdition();
+    if (oe) sh.append(row('版本', btn('⇄ ' + oe.label, 'blue', () => { closeSheet(); switchEdition(); })));
     const b = el('div', 'btns');
     b.append(btn('取消', '', () => closeSheet()), btn('確定', 'green', () => {
       cfg.fadeSeconds = clamp(parseInt(fade.value, 10) || 3, 1, 30);
@@ -892,6 +894,8 @@ function sceneMenu() {
     add('💾 匯出全部場次（含音樂，存成一個 zip）…', () => exportCmd(true));
     add('💾 匯出目前場次（含音樂）…', () => exportCmd(false));
     add('⇩ 匯入場次（手機版或電腦版匯出的 zip）…', importCmd);
+    const oe = otherEdition();
+    if (oe) { m.append(el('hr')); add('⇄ ' + oe.label + '（設定與音樂各自分開）', switchEdition); }
     sh.append(m);
   });
 }
@@ -1134,6 +1138,18 @@ let wake = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) { } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
 document.addEventListener('pointerdown', keepAwake, { once: true });
+
+/* ------------------------------------------------------------------ switch between the 20-track and 30-track web pages */
+function otherEdition() {
+  if (!/^https?:/.test(location.protocol)) return null;      // not available inside the Android app
+  return ED.tracks > 20 ? { url: '../', label: '切換到 20 軌一般版' } : { url: './30/', label: '切換到 30 軌特別版' };
+}
+async function switchEdition() {
+  const o = otherEdition(); if (!o) return;
+  if (tracks.some(t => t.active) && !(await confirmBox('目前有音軌正在播放，切換版本會停止播放，確定嗎？', '停止並切換'))) return;
+  stopAll(); saveNow();
+  location.href = o.url;
+}
 
 /* ------------------------------------------------------------------ web app (iPhone / iPad / browsers) */
 function setupWebApp() {
