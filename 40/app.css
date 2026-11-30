@@ -283,3 +283,16 @@ body.grouping #folderBtn{background:var(--amber);color:#000}
 
 .ftile .fc{display:none}
 .ftile .fs{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* folder tile: name may wrap to 2 lines so it is always readable */
+.ftile .fh{align-items:flex-start}
+.ftile .fi{flex:0 0 auto;line-height:1.3}
+.ftile .fn{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  word-break:break-all;line-height:1.25;font-size:1.08em}
+.ftile .fs{-webkit-line-clamp:1;margin-top:.25em}
+.ftile .fa{font-size:.75em}
+
+/* folder tile layout: row 1 = 📁 + count (+ ⋯ in the corner), row 2 = full-width name (up to 2 lines), row 3 = status */
+.ftile .fh{flex-wrap:wrap;row-gap:.15em}
+.ftile .fc{display:inline;order:1}
+.ftile .fi{order:0}
+.ftile .fn{order:2;flex:1 1 100%;margin-right:calc(-1 * (max(30px,var(--tf)*1.9) + var(--tf)*.4))}

@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '2.1';
+const VERSION = '2.2';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -631,7 +631,7 @@ function renderFolders() {
       box._nm.textContent = name;
       box._cnt.textContent = ms.length + ' 軌';
       box._arrow.textContent = f.collapsed ? '▼ 展開' : '▲ 收起';
-      const st2 = box === e.tile ? ms.length + ' 軌・' + status : status;
+      const st2 = box === e.tile && !act.length ? '' : status;   // the tile already shows ▼ 展開 / ▲ 收起
       if (box._st.textContent !== st2) box._st.textContent = st2;
       box._stop.style.display = act.length ? '' : 'none';
     }
