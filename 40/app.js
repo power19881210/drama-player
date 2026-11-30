@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.9';
+const VERSION = '2.0';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -177,7 +177,10 @@ class Track {
     const tile = this.tile = el('div', 'tile');
     const th = el('div', 'th');
     this.tNum = el('span', 'tn', String(this.i + 1)); this.tLoop = el('span', 'tl', '⟲'); this.tMark = el('span', 'tm');
-    th.append(this.tNum, this.tLoop, el('span', 'tsp'), this.tMark);
+    this.tMore = el('button', 'tmore', '⋯');
+    this.tMore.title = '更多：停止、淡出、循環、音量、設定、放進資料夾';
+    this.tMore.onclick = e => { e.stopPropagation(); if (!this.c.fileId) trackDialog(this); else trackActions(this); };
+    th.append(this.tNum, this.tLoop, el('span', 'tsp'), this.tMark, this.tMore);
     this.tTitle = el('div', 'tt'); this.tTime = el('div', 'tti');
     const tb = el('div', 'tbtns');
     const tStop = el('button', null, '■'), tFade = el('button', null, '淡出'), tMore = el('button', null, '⋯');
@@ -368,7 +371,7 @@ class Track {
 
   render() {
     const c = this.c, has = !!c.fileId;
-    this.card.className = 'card' + (this.active ? ' active ' + (this.fading ? 'fading' : this.state) : '');
+    this.card.className = 'card' + (this.active ? ' active ' + (this.fading ? 'fading' : this.state) : '') + (this.card.classList.contains('hid') ? ' hid' : '');
     if (has) {
       const t = c.title || stem(c.fileName);
       this.titleEl.textContent = (isVideoName(c.fileName) ? '[影片] ' : '') + t;
@@ -383,7 +386,7 @@ class Track {
     this.bFade.classList.toggle('on', this.fading);
     this.volIn.value = c.volume; this.volLbl.textContent = c.volume + '%';
     // tile
-    this.tile.className = 'tile' + (has ? '' : ' empty') + (this.active ? ' ' + (this.fading ? 'fading' : this.state) : '') + (this.tile.classList.contains('vdrag') ? ' vdrag' : '');
+    this.tile.className = 'tile' + (has ? '' : ' empty') + (this.active ? ' ' + (this.fading ? 'fading' : this.state) : '') + (this.tile.classList.contains('vdrag') ? ' vdrag' : '') + (this.tile.classList.contains('hid') ? ' hid' : '');
     this.tVolF.style.height = c.volume + '%';
     this.tFadeChip.disabled = this.fading;
     this.tTitle.textContent = has ? ((isVideoName(c.fileName) ? '[影片] ' : '') + (c.title || stem(c.fileName))) : (reordering ? '（空白）' : '（空白）長按設定');
@@ -584,7 +587,9 @@ function folderEl(name) {
   const tile = el('div', 'ftile'), head = el('div', 'fhead');
   for (const box of [tile, head]) {
     const top = el('div', 'fh'), icon = el('span', 'fi', '📁'), nm = el('span', 'fn'), cnt = el('span', 'fc'), arrow = el('span', 'fa');
-    top.append(icon, nm, cnt, arrow);
+    const more = el('button', 'tmore', '⋯'); more.title = '資料夾選單';
+    more.onclick = ev => { ev.stopPropagation(); folderActions(box._name); };
+    top.append(icon, nm, cnt, arrow, more);
     const st = el('div', 'fs'), stop = el('button', 'fstop', '■ 停止');
     box.append(top, st, stop);
     box._nm = nm; box._cnt = cnt; box._arrow = arrow; box._st = st; box._stop = stop;
@@ -629,7 +634,8 @@ function renderFolders() {
       box._nm.textContent = name;
       box._cnt.textContent = ms.length + ' 軌';
       box._arrow.textContent = f.collapsed ? '▼ 展開' : '▲ 收起';
-      if (box._st.textContent !== status) box._st.textContent = status;
+      const st2 = box === e.tile ? ms.length + ' 軌・' + status : status;
+      if (box._st.textContent !== st2) box._st.textContent = st2;
       box._stop.style.display = act.length ? '' : 'none';
     }
   }
@@ -860,6 +866,7 @@ async function toggleLock() {
   updateLockUi(); tracks.forEach(t => t.render()); saveNow();
 }
 $('#lockBtn').onclick = toggleLock;
+$('#folderBtn').onclick = () => { if (grouping) endGrouping(); else startGrouping([]); };
 
 async function startReorder() {
   if (reordering || grouping || lockedMsg()) return;
