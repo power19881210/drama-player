@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '2.0';
+const VERSION = '2.1';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -551,17 +551,14 @@ function arrange() {
   const box = $('#tracks'), sc = scene();
   cleanFolders(sc);
   const flat = reordering || grouping;
+  // folders always come first: 📁 [its tracks when open] … then the tracks that are not in a folder
   const seen = new Set(), order = [];
-  for (const t of tracks) {
-    const g = t.c.group;
-    if (!flat && g) {
-      if (seen.has(g)) continue;
-      seen.add(g);
-      const f = folderByName(g);
-      order.push({ f });
-      if (!f.collapsed) membersOf(g).forEach(u => order.push({ t: u }));
-    } else order.push({ t });
+  if (!flat) for (const f of sc.folders) {
+    seen.add(f.name);
+    order.push({ f });
+    if (!f.collapsed) membersOf(f.name).forEach(u => order.push({ t: u }));
   }
+  for (const t of tracks) if (flat || !t.c.group) order.push({ t });
   const shown = new Set();
   for (const it of order) {
     if (it.f) {
@@ -1370,7 +1367,13 @@ function siteRoot() {
   return p.endsWith('/') ? p : p + '/';
 }
 function otherEditions() {
-  if (!/^https?:/.test(location.protocol)) return [];      // not available inside the Android app
+  if (window.Android && Android.openEdition) {             // Android app: each edition is its own app
+    return WEB_EDITIONS.filter(n => n !== ED.tracks).map(n => ({
+      app: n, installed: !!(Android.hasEdition && Android.hasEdition(n)),
+      label: n === 20 ? '切換到 20 軌一般版' : `切換到 ${n} 軌特別版`
+    }));
+  }
+  if (!/^https?:/.test(location.protocol)) return [];
   const root = siteRoot();
   return WEB_EDITIONS.filter(n => n !== ED.tracks).map(n => ({
     url: n === 20 ? root : root + n + '/',
@@ -1383,13 +1386,20 @@ function editionMenu() {
     sh.append(el('h2', null, '切換版本'));
     const m = el('div', 'menu');
     m.append(btn(`● ${TRACKS} 軌${ED.label ? '特別版' : '一般版'}（目前）`, 'cur', () => closeSheet()));
-    oes.forEach(o => m.append(btn('⇄ ' + o.label, '', () => { closeSheet(); switchEdition(o); })));
+    oes.forEach(o => m.append(btn('⇄ ' + o.label + (o.app && !o.installed ? '（未安裝）' : ''), '', () => { closeSheet(); switchEdition(o); })));
     sh.append(m);
     sh.append(el('div', 'note', '三個版本的場次與音樂分開存放，切換不會互相影響。'));
   });
 }
 async function switchEdition(o) {
   if (!o) return;
+  if (o.app) {
+    if (!o.installed) { info('尚未安裝', `這台裝置還沒有安裝「戲劇音樂播放台${o.app === 20 ? '' : o.app + '軌'}」App。\n\n請安裝 ${o.app} 軌版的 APK 之後，就可以從這裡直接切換。`); return; }
+    if (tracks.some(t => t.active) && !(await confirmBox('目前有音軌正在播放，切換版本會停止播放，確定嗎？', '停止並切換'))) return;
+    stopAll(); saveNow();
+    Android.openEdition(o.app);
+    return;
+  }
   if (tracks.some(t => t.active) && !(await confirmBox('目前有音軌正在播放，切換版本會停止播放，確定嗎？', '停止並切換'))) return;
   stopAll(); saveNow();
   location.href = o.url;
@@ -1397,9 +1407,11 @@ async function switchEdition(o) {
 
 /* ------------------------------------------------------------------ web app (iPhone / iPad / browsers) */
 function setupWebApp() {
-  if (!/^https?:/.test(location.protocol)) return;          // inside the Android app: nothing to do
-  const eb = $('#edBtn'); eb.hidden = false; eb.textContent = TRACKS + ' 軌 ⇄'; eb.title = '切換 20／30／40 軌版本';
-  eb.onclick = editionMenu;
+  if (otherEditions().length) {
+    const eb = $('#edBtn'); eb.hidden = false; eb.textContent = TRACKS + ' 軌 ⇄'; eb.title = '切換 20／30／40 軌版本';
+    eb.onclick = editionMenu;
+  }
+  if (!/^https?:/.test(location.protocol)) return;          // inside the Android app: nothing more to do
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js?v=' + VERSION + '&e=' + ED.id).catch(() => { });
   }
