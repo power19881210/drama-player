@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '2.2';
+const VERSION = '2.3';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -551,14 +551,18 @@ function arrange() {
   const box = $('#tracks'), sc = scene();
   cleanFolders(sc);
   const flat = reordering || grouping;
-  // folders always come first: 📁 [its tracks when open] … then the tracks that are not in a folder
+  // keep the track numbers in order; a folder sits where its first track is: 1 2 3 📁[4 5 6] 7 …
   const seen = new Set(), order = [];
-  if (!flat) for (const f of sc.folders) {
-    seen.add(f.name);
+  for (const t of tracks) {
+    const g = t.c.group;
+    if (flat || !g || !folderByName(g)) { order.push({ t }); continue; }
+    if (seen.has(g)) continue;
+    seen.add(g);
+    const f = folderByName(g);
     order.push({ f });
-    if (!f.collapsed) membersOf(f.name).forEach(u => order.push({ t: u }));
+    if (!f.collapsed) membersOf(g).forEach(u => order.push({ t: u }));
   }
-  for (const t of tracks) if (flat || !t.c.group) order.push({ t });
+  if (!flat) for (const f of sc.folders) seen.add(f.name);
   const shown = new Set();
   for (const it of order) {
     if (it.f) {
@@ -1367,10 +1371,9 @@ function siteRoot() {
   return p.endsWith('/') ? p : p + '/';
 }
 function otherEditions() {
-  if (window.Android && Android.openEdition) {             // Android app: each edition is its own app
+  if (window.Android) {                                     // Android app: one app, all editions inside
     return WEB_EDITIONS.filter(n => n !== ED.tracks).map(n => ({
-      app: n, installed: !!(Android.hasEdition && Android.hasEdition(n)),
-      label: n === 20 ? '切換到 20 軌一般版' : `切換到 ${n} 軌特別版`
+      inapp: n, label: n === 20 ? '切換到 20 軌一般版' : `切換到 ${n} 軌特別版`
     }));
   }
   if (!/^https?:/.test(location.protocol)) return [];
@@ -1393,6 +1396,13 @@ function editionMenu() {
 }
 async function switchEdition(o) {
   if (!o) return;
+  if (o.inapp) {
+    if (tracks.some(t => t.active) && !(await confirmBox('目前有音軌正在播放，切換版本會停止播放，確定嗎？', '停止並切換'))) return;
+    stopAll(); saveNow();
+    try { localStorage.setItem('dp_edition', String(o.inapp)); } catch (e) { }
+    location.reload();
+    return;
+  }
   if (o.app) {
     if (!o.installed) { info('尚未安裝', `這台裝置還沒有安裝「戲劇音樂播放台${o.app === 20 ? '' : o.app + '軌'}」App。\n\n請安裝 ${o.app} 軌版的 APK 之後，就可以從這裡直接切換。`); return; }
     if (tracks.some(t => t.active) && !(await confirmBox('目前有音軌正在播放，切換版本會停止播放，確定嗎？', '停止並切換'))) return;
