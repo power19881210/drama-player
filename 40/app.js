@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '2.3';
+const VERSION = '2.4';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -396,6 +396,8 @@ class Track {
     this.card.classList.toggle('picked', picked); this.tile.classList.toggle('picked', picked);
     const inF = !!c.group && !reordering && !grouping;
     this.card.classList.toggle('infolder', inF); this.tile.classList.toggle('infolder', inF);
+    const fcol = inF ? folderColor(folderByName(c.group)) : '';
+    if (this._fcol !== fcol) { this._fcol = fcol; for (const x of [this.card, this.tile]) fcol ? x.style.setProperty('--fc', fcol) : x.style.removeProperty('--fc'); }
     this.rHint.textContent = this.tHint.textContent = grouping
       ? (groupSel.has(this.i) ? '✓ 已選取' : (c.group ? '📁 ' + c.group : '點一下選取'))
       : picked ? '已選取 → 點要放的位置' : (pickedTrack >= 0 ? '放到這裡' : '點一下選取');
@@ -542,8 +544,19 @@ function cleanFolders(sc = scene()) {
   const fs = folders(sc);
   sc.tracks.forEach(t => { if (t.group && !fs.some(f => f.name === t.group)) fs.push({ name: t.group, collapsed: false }); });
   sc.folders = fs.filter(f => sc.tracks.some(t => t.group === f.name));
+  assignColors(sc.folders);
 }
 function membersOf(name) { return tracks.filter(t => t.c.group === name); }
+// 資料夾配色：每個資料夾自動分到不同顏色，也可以在 ⋯ 選單換顏色
+const FOLDER_COLORS = [['#e0a526', '金'], ['#4d9fff', '藍'], ['#3ecf7a', '綠'], ['#ff6fb0', '粉紅'], ['#b07cff', '紫'], ['#2ec8c8', '青'], ['#ff8a3d', '橘'], ['#ff5a5a', '紅']];
+function folderColor(f) { return FOLDER_COLORS[((f && f.color) | 0) % FOLDER_COLORS.length][0]; }
+function assignColors(fs) {
+  for (const f of fs) if (!(f.color >= 0)) {
+    const used = new Set(fs.filter(x => x.color >= 0).map(x => x.color));
+    let c = 0; while (used.has(c) && c < FOLDER_COLORS.length) c++;
+    f.color = c < FOLDER_COLORS.length ? c : fs.indexOf(f) % FOLDER_COLORS.length;
+  }
+}
 function safeFolderName(n) { return n.replace(/[|:\r\n]/g, m => m === '|' ? '｜' : m === ':' ? '：' : ' ').trim(); }
 
 /** put cards / tiles / folder items into the right order; collapsed folders show as one item */
@@ -633,6 +646,7 @@ function renderFolders() {
     for (const box of [e.tile, e.head]) {
       box.className = (box === e.tile ? 'ftile' : 'fhead') + (f.collapsed ? ' collapsed' : ' open') + (playing ? ' playing' : act.length ? ' paused' : '');
       box._nm.textContent = name;
+      if (box._col !== folderColor(f)) { box._col = folderColor(f); box.style.setProperty('--fc', box._col); }
       box._cnt.textContent = ms.length + ' 軌';
       box._arrow.textContent = f.collapsed ? '▼ 展開' : '▲ 收起';
       const st2 = box === e.tile && !act.length ? '' : status;   // the tile already shows ▼ 展開 / ▲ 收起
@@ -661,6 +675,7 @@ function folderActions(name) {
       f.name = n; folderEls.get(name) && (folderEls.get(name).tile.remove(), folderEls.get(name).head.remove(), folderEls.delete(name));
       saveNow(); arrange();
     });
+    add('🎨 換資料夾顏色…', () => folderColorSheet(name));
     add('📁 調整資料夾裡的音軌…', () => startGrouping(membersOf(name).map(t => t.i)));
     add('解散資料夾（音軌移出，不會刪除）', async () => {
       if (lockedMsg()) return;
@@ -669,6 +684,21 @@ function folderActions(name) {
       saveNow(); arrange();
     });
     sh.append(m);
+  });
+}
+
+function folderColorSheet(name) {
+  const f = folderByName(name); if (!f) return;
+  openSheet(sh => {
+    sh.append(el('h2', null, '🎨 「' + name + '」的顏色'));
+    const g = el('div', 'colorpick');
+    FOLDER_COLORS.forEach(([c, label], i) => {
+      const b = el('button', 'cswatch' + (((f.color | 0) % FOLDER_COLORS.length) === i ? ' on' : ''), label);
+      b.style.setProperty('--fc', c);
+      b.onclick = () => { f.color = i; closeSheet(); saveNow(); arrange(); };
+      g.append(b);
+    });
+    sh.append(g);
   });
 }
 
@@ -1171,6 +1201,7 @@ function parseIni(text) {
     if (!sm[2]) {
       if (k === 'Name') sc.name = v; else if (k === 'Locked') sc.locked = v === '1';
       else if (k === 'Folders') sc.folders = v.split('|').filter(Boolean).map(x => { const i = x.lastIndexOf(':'); return i > 0 ? { name: x.slice(0, i), collapsed: x.slice(i + 1) === '1' } : { name: x, collapsed: false }; });
+      else if (k === 'FolderColors') v.split('|').forEach(x => { const i = x.lastIndexOf(':'); if (i <= 0) return; const f = (sc.folders || []).find(y => y.name === x.slice(0, i)); if (f) f.color = (parseInt(x.slice(i + 1)) || 0) % FOLDER_COLORS.length; });
       continue;
     }
     const n = +sm[3] - 1;
@@ -1290,7 +1321,8 @@ async function exportCmd(all) {
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i], pre = 'Scene' + (i + 1);
       ini += `\r\n[${pre}]\r\nName=${iniEscape(sc.name)}\r\n` + (sc.locked ? 'Locked=1\r\n' : '')
-        + ((sc.folders || []).length ? 'Folders=' + sc.folders.map(x => iniEscape(x.name) + ':' + (x.collapsed ? 1 : 0)).join('|') + '\r\n' : '');
+        + ((sc.folders || []).length ? 'Folders=' + sc.folders.map(x => iniEscape(x.name) + ':' + (x.collapsed ? 1 : 0)).join('|') + '\r\n'
+          + 'FolderColors=' + sc.folders.map(x => iniEscape(x.name) + ':' + ((x.color | 0) % FOLDER_COLORS.length)).join('|') + '\r\n' : '');
       for (let t = 0; t < TRACKS; t++) {
         const tr = sc.tracks[t]; if (!tr.fileId && !tr.title) continue;
         ini += `[${pre}.Track${t + 1}]\r\nFile=${await pack(tr.fileId, tr.fileName)}\r\nTitle=${iniEscape(tr.title)}\r\nStart=${f(tr.start)}\r\nEnd=${f(tr.end)}\r\nVolume=${tr.volume}\r\nRepeat=${tr.repeat ? 1 : 0}\r\n` + (tr.group ? `Group=${iniEscape(tr.group)}\r\n` : '');
