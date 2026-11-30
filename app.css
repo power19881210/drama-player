@@ -216,3 +216,52 @@ body.reorder .tile .tvol,body.reorder .tile .tfade{display:none}
 body.roomy .tile .tstop,body.reorder .tile .tstop{display:none}
 
 .tile .tfade,.tile .tstop{min-height:0;height:var(--chiph,30px);font-size:var(--chipfs,.95em);bottom:calc(var(--tf)*.45);padding:0 .55em;line-height:1}
+
+/* ---------- 資料夾（折疊／收納） ---------- */
+.hid{display:none!important}
+#groupBar{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;background:#3a2f12;padding:.5em .7em;border-bottom:1px solid var(--amber)}
+#groupBar[hidden]{display:none}
+#groupBar .otxt{flex:1 1 14em;font-weight:700;color:#fff}
+#groupBar .obtns{display:flex;gap:.4em;flex-wrap:wrap}
+body.grouping .card .ctl,body.grouping .card .seek,body.grouping .card .time{display:none}
+body.grouping .card{grid-template-areas:"num title time";border-style:dashed;cursor:pointer}
+body.grouping .card .rhint{display:block;grid-area:time;color:var(--amber);font-size:.85em;white-space:nowrap}
+body.grouping .card *,body.grouping .tile *{pointer-events:none}
+body.grouping .tile{border-style:dashed}
+body.grouping .tile .tbtns,body.grouping .tile .tti,body.grouping .tile .tvol,body.grouping .tile .tfade,body.grouping .tile .tstop{display:none}
+body.grouping .tile .rhint{display:block;color:var(--amber);font-size:.85em;margin-top:auto}
+body.grouping .card.picked,body.grouping .tile.picked{background:#3a2f12;border:2px solid var(--amber);border-style:solid}
+body.grouping .card.picked .num,body.grouping .tile.picked .tn{background:var(--amber);color:#000}
+/* tracks inside an open folder get a gold edge */
+.card.infolder,.tile.infolder{box-shadow:inset 4px 0 0 var(--amber)}
+/* folder items: a tile in 一頁全覽, a full-width bar in 清單 */
+.ftile,.fhead{position:relative;background:#2e2816;border:1px solid #6b5a2a;border-radius:10px;cursor:pointer;overflow:hidden;min-width:0;min-height:0}
+body:not(.fit) .ftile{display:none}
+body.fit .fhead{display:none}
+.ftile{display:flex;flex-direction:column;padding:calc(var(--tf)*.45) calc(var(--tf)*.55);font-size:var(--tf)}
+.fhead{grid-column:1/-1;display:flex;align-items:center;gap:.8em;flex-wrap:wrap;padding:.55em .8em}
+.ftile .fh,.fhead .fh{display:flex;align-items:center;gap:.4em;min-width:0}
+.fhead .fh{flex:1 1 auto}
+.ftile .fn,.fhead .fn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ftile .fn{flex:1;font-size:1.15em}
+.ftile .fc,.fhead .fc{color:var(--amber);font-size:.85em;white-space:nowrap}
+.ftile .fa,.fhead .fa{color:var(--sub);font-size:.8em;white-space:nowrap}
+.ftile .fa{position:absolute;right:.6em;bottom:.45em}
+.ftile .fs,.fhead .fs{color:var(--sub);font-size:.88em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:.35em}
+.fhead .fs{margin-top:0}
+.ftile.open,.fhead.open{border-color:var(--amber);background:#3a3014}
+.ftile.playing,.fhead.playing{border:2px solid var(--green);background:#1f3a2b}
+.ftile.paused,.fhead.paused{border:2px solid var(--amber)}
+.ftile.playing .fs,.fhead.playing .fs,.ftile.paused .fs,.fhead.paused .fs{color:var(--text)}
+.fstop{background:var(--red);color:#fff;border-radius:.5em;padding:0 .7em;font-weight:700;min-height:2.2em}
+.ftile .fstop{position:absolute;left:calc(var(--tf)*.55);bottom:calc(var(--tf)*.45);height:var(--chiph,30px);min-height:0;font-size:var(--chipfs,.9em)}
+body.hasfolders:not(.fit) #tracks{grid-auto-flow:row;grid-template-rows:none}
+body.reorder .ftile,body.reorder .fhead,body.grouping .ftile,body.grouping .fhead{display:none}
+
+.edbtn{background:#2b3b55;color:#cfe1ff;border:1px solid #4d6a99;min-height:2.3em;padding:.3em .75em;font-weight:700}
+@media (max-width:599px){body.fit .edbtn{padding:.25em .5em;font-size:.85em}}
+@media (max-width:599px){
+  .topbtns{gap:.3em;width:100%}
+  .topbtns .b{padding:.3em .45em;font-size:.88em;min-width:0;flex:1}
+  .topbtns .b.icon{flex:0 0 2.35em;font-size:1em}
+}

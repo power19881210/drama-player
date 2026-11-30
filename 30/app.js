@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '1.8';
+const VERSION = '1.9';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -210,20 +210,30 @@ class Track {
     this.tVol.addEventListener('pointerup', vEnd); this.tVol.addEventListener('pointercancel', vEnd);
     this.tVol.addEventListener('click', e => e.stopPropagation());
     // in 調整順序 mode every tap on a card / tile picks or drops it
-    const grab = e => { if (!reordering) return; e.preventDefault(); e.stopImmediatePropagation(); reorderClick(this.i); };
+    const grab = e => {
+      if (!reordering && !grouping) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (reordering) reorderClick(this.i); else groupClick(this.i);
+    };
     card.addEventListener('click', grab, true); tile.addEventListener('click', grab, true);
+    let clp = 0;
+    const startLp = e => { if (reordering || grouping) return; clp = setTimeout(() => { if (navigator.vibrate) navigator.vibrate(25); startGrouping([this.i]); }, 600); };
+    [this.numEl, this.titleEl].forEach(x => {
+      x.addEventListener('pointerdown', startLp);
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => x.addEventListener(ev, () => clearTimeout(clp)));
+    });
     tStop.onclick = e => { e.stopPropagation(); this.stop(); };
     tFade.onclick = e => { e.stopPropagation(); this.fadeOut(); };
     tMore.onclick = e => { e.stopPropagation(); trackActions(this); };
     let lp = 0, longed = false;
     tile.addEventListener('pointerdown', e => {
-      if (reordering || e.target.closest('button') || e.target.closest('.tvol')) return;
+      if (reordering || grouping || e.target.closest('button') || e.target.closest('.tvol')) return;
       longed = false; lp = setTimeout(() => { longed = true; if (navigator.vibrate) navigator.vibrate(25); trackActions(this); }, 550);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => tile.addEventListener(ev, () => clearTimeout(lp)));
     tile.addEventListener('contextmenu', e => e.preventDefault());
     tile.addEventListener('click', e => {
-      if (reordering || e.target.closest('button') || e.target.closest('.tvol')) return;
+      if (reordering || grouping || e.target.closest('button') || e.target.closest('.tvol')) return;
       if (longed) { longed = false; return; }
       this.toggle();
     });
@@ -379,9 +389,13 @@ class Track {
     this.tTitle.textContent = has ? ((isVideoName(c.fileName) ? '[影片] ' : '') + (c.title || stem(c.fileName))) : (reordering ? '（空白）' : '（空白）長按設定');
     this.tLoop.style.display = c.repeat ? '' : 'none';
     this.tMark.textContent = this.state === 'playing' ? '▶' : this.state === 'paused' ? '❚❚' : '';
-    const picked = reordering && pickedTrack === this.i;
+    const picked = (reordering && pickedTrack === this.i) || (grouping && groupSel.has(this.i));
     this.card.classList.toggle('picked', picked); this.tile.classList.toggle('picked', picked);
-    this.rHint.textContent = this.tHint.textContent = picked ? '已選取 → 點要放的位置' : (pickedTrack >= 0 ? '放到這裡' : '點一下選取');
+    const inF = !!c.group && !reordering && !grouping;
+    this.card.classList.toggle('infolder', inF); this.tile.classList.toggle('infolder', inF);
+    this.rHint.textContent = this.tHint.textContent = grouping
+      ? (groupSel.has(this.i) ? '✓ 已選取' : (c.group ? '📁 ' + c.group : '點一下選取'))
+      : picked ? '已選取 → 點要放的位置' : (pickedTrack >= 0 ? '放到這裡' : '點一下選取');
     this.renderTime(); this.renderSeek();
   }
 
@@ -515,6 +529,193 @@ function buildTracks() {
   for (const t of tracks) box.appendChild(t.tile);
 }
 
+/* ------------------------------------------------------------------ 資料夾（折疊／收納） */
+// scene.folders = [{ name, collapsed }]; each track has .group = folder name ('' = none)
+let grouping = false, groupSel = new Set(), visibleCount = TRACKS;
+const folderEls = new Map();       // name -> { tile, head }
+function folders(sc = scene()) { if (!Array.isArray(sc.folders)) sc.folders = []; return sc.folders; }
+function folderByName(n) { return folders().find(f => f.name === n); }
+function cleanFolders(sc = scene()) {
+  const fs = folders(sc);
+  sc.tracks.forEach(t => { if (t.group && !fs.some(f => f.name === t.group)) fs.push({ name: t.group, collapsed: false }); });
+  sc.folders = fs.filter(f => sc.tracks.some(t => t.group === f.name));
+}
+function membersOf(name) { return tracks.filter(t => t.c.group === name); }
+function safeFolderName(n) { return n.replace(/[|:\r\n]/g, m => m === '|' ? '｜' : m === ':' ? '：' : ' ').trim(); }
+
+/** put cards / tiles / folder items into the right order; collapsed folders show as one item */
+function arrange() {
+  const box = $('#tracks'), sc = scene();
+  cleanFolders(sc);
+  const flat = reordering || grouping;
+  const seen = new Set(), order = [];
+  for (const t of tracks) {
+    const g = t.c.group;
+    if (!flat && g) {
+      if (seen.has(g)) continue;
+      seen.add(g);
+      const f = folderByName(g);
+      order.push({ f });
+      if (!f.collapsed) membersOf(g).forEach(u => order.push({ t: u }));
+    } else order.push({ t });
+  }
+  const shown = new Set();
+  for (const it of order) {
+    if (it.f) {
+      const e = folderEl(it.f.name);
+      box.appendChild(e.head); box.appendChild(e.tile);
+    } else {
+      box.appendChild(it.t.card); box.appendChild(it.t.tile);
+      shown.add(it.t);
+    }
+  }
+  for (const t of tracks) { t.card.classList.toggle('hid', !shown.has(t)); t.tile.classList.toggle('hid', !shown.has(t)); }
+  for (const [n, e] of folderEls) if (!seen.has(n)) { e.tile.remove(); e.head.remove(); folderEls.delete(n); }
+  visibleCount = order.length;
+  document.body.classList.toggle('hasfolders', !flat && sc.folders.length > 0);
+  tracks.forEach(t => t.render());
+  renderFolders();
+  if (document.body.classList.contains('fit')) requestAnimationFrame(fitGrid);
+}
+
+function folderEl(name) {
+  let e = folderEls.get(name);
+  if (e) return e;
+  const tile = el('div', 'ftile'), head = el('div', 'fhead');
+  for (const box of [tile, head]) {
+    const top = el('div', 'fh'), icon = el('span', 'fi', '📁'), nm = el('span', 'fn'), cnt = el('span', 'fc'), arrow = el('span', 'fa');
+    top.append(icon, nm, cnt, arrow);
+    const st = el('div', 'fs'), stop = el('button', 'fstop', '■ 停止');
+    box.append(top, st, stop);
+    box._nm = nm; box._cnt = cnt; box._arrow = arrow; box._st = st; box._stop = stop;
+    stop.onclick = ev => { ev.stopPropagation(); membersOf(box._name).forEach(t => t.stop()); };
+    let lp = 0, longed = false;
+    box.addEventListener('pointerdown', ev => {
+      if (ev.target.closest('button')) return;
+      longed = false; lp = setTimeout(() => { longed = true; if (navigator.vibrate) navigator.vibrate(25); folderActions(box._name); }, 550);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(x => box.addEventListener(x, () => clearTimeout(lp)));
+    box.addEventListener('contextmenu', ev => ev.preventDefault());
+    box.addEventListener('click', ev => {
+      if (ev.target.closest('button')) return;
+      if (longed) { longed = false; return; }
+      toggleFolder(box._name);
+    });
+  }
+  e = { tile, head }; tile._name = head._name = name;
+  folderEls.set(name, e);
+  return e;
+}
+
+function toggleFolder(name, force) {
+  const f = folderByName(name); if (!f) return;
+  f.collapsed = force == null ? !f.collapsed : force;
+  saveSoon(); arrange();
+}
+function setAllFolders(collapsed) { folders().forEach(f => f.collapsed = collapsed); saveSoon(); arrange(); }
+
+/** folder status: how many tracks, and what is playing inside (updated every tick) */
+function renderFolders() {
+  for (const [name, e] of folderEls) {
+    const f = folderByName(name); if (!f) continue;
+    const ms = membersOf(name), act = ms.filter(t => t.active), playing = act.find(t => t.state === 'playing');
+    let status = f.collapsed ? '點一下展開' : '點一下收起';
+    if (act.length) {
+      const t = playing || act[0], c = t.c, end = c.end > 0 ? c.end : t.dur;
+      status = (playing ? '▶ ' : '❚❚ ') + (c.title || stem(c.fileName)) + (end ? '　剩 ' + mmss(Math.max(0, end - t.pos)) : '') + (act.length > 1 ? `（共 ${act.length} 軌）` : '');
+    }
+    for (const box of [e.tile, e.head]) {
+      box.className = (box === e.tile ? 'ftile' : 'fhead') + (f.collapsed ? ' collapsed' : ' open') + (playing ? ' playing' : act.length ? ' paused' : '');
+      box._nm.textContent = name;
+      box._cnt.textContent = ms.length + ' 軌';
+      box._arrow.textContent = f.collapsed ? '▼ 展開' : '▲ 收起';
+      if (box._st.textContent !== status) box._st.textContent = status;
+      box._stop.style.display = act.length ? '' : 'none';
+    }
+  }
+}
+
+function folderActions(name) {
+  const f = folderByName(name); if (!f) return;
+  openSheet(sh => {
+    sh.append(el('h2', null, '📁 ' + name));
+    sh.append(el('div', 'note', membersOf(name).map(t => `${t.i + 1}. ${t.c.title || stem(t.c.fileName) || '（空白）'}`).join('\n')));
+    sh.lastChild.style.whiteSpace = 'pre-line';
+    const m = el('div', 'menu');
+    const add = (txt, fn) => m.append(btn(txt, '', () => { closeSheet(); fn(); }));
+    add(f.collapsed ? '▼ 展開資料夾' : '▲ 收起資料夾', () => toggleFolder(name));
+    add('■ 停止資料夾裡的全部音軌', () => membersOf(name).forEach(t => t.stop()));
+    add('✏️ 重新命名資料夾', async () => {
+      if (lockedMsg()) return;
+      let n = await ask('重新命名資料夾', name); if (!n) return;
+      n = safeFolderName(n); if (!n || n === name) return;
+      if (folderByName(n)) { toast('已經有同名的資料夾'); return; }
+      scene().tracks.forEach(t => { if (t.group === name) t.group = n; });
+      f.name = n; folderEls.get(name) && (folderEls.get(name).tile.remove(), folderEls.get(name).head.remove(), folderEls.delete(name));
+      saveNow(); arrange();
+    });
+    add('📁 調整資料夾裡的音軌…', () => startGrouping(membersOf(name).map(t => t.i)));
+    add('解散資料夾（音軌移出，不會刪除）', async () => {
+      if (lockedMsg()) return;
+      if (!(await confirmBox(`解散資料夾「${name}」？\n裡面的音軌會回到原本的位置，不會被刪除。`, '解散'))) return;
+      scene().tracks.forEach(t => { if (t.group === name) t.group = ''; });
+      saveNow(); arrange();
+    });
+    sh.append(m);
+  });
+}
+
+/* 分組模式：點選多軌，放進同一個資料夾 */
+function startGrouping(pre) {
+  if (lockedMsg() || reordering) return;
+  grouping = true; groupSel = new Set(pre || []);
+  document.body.classList.add('grouping'); $('#groupBar').hidden = false;
+  arrange(); updateGroupBar();
+}
+function endGrouping() {
+  grouping = false; groupSel.clear();
+  document.body.classList.remove('grouping'); $('#groupBar').hidden = true;
+  arrange();
+}
+function groupClick(i) {
+  if (groupSel.has(i)) groupSel.delete(i); else groupSel.add(i);
+  tracks.forEach(t => t.render()); updateGroupBar();
+}
+function updateGroupBar() {
+  $('#groupTxt').textContent = groupSel.size ? `已選 ${groupSel.size} 軌 → 放進同一個資料夾` : '點選要放在同一個資料夾的音軌（可以選很多軌）';
+  $('#groupPut').disabled = !groupSel.size; $('#groupOut').disabled = ![...groupSel].some(i => scene().tracks[i].group);
+}
+function groupPut() {
+  if (!groupSel.size) return;
+  const fs = folders();
+  openSheet(sh => {
+    sh.append(el('h2', null, `把 ${groupSel.size} 軌放進…`));
+    const m = el('div', 'menu');
+    const put = name => {
+      name = safeFolderName(name); if (!name) return;
+      if (!folderByName(name)) folders().push({ name, collapsed: true });
+      groupSel.forEach(i => scene().tracks[i].group = name);
+      closeSheet(); saveNow(); endGrouping();
+      toast(`已放進資料夾「${name}」，點資料夾可以展開／收起`);
+    };
+    fs.forEach(f => m.append(btn('📁 ' + f.name + `（目前 ${membersOf(f.name).length} 軌）`, '', () => put(f.name))));
+    if (fs.length) m.append(el('hr'));
+    m.append(btn('＋ 新資料夾…', '', async () => {
+      closeSheet();
+      const n = await ask('新資料夾名稱', '資料夾 ' + (fs.length + 1));
+      if (n) { if (folderByName(safeFolderName(n))) { put(n); return; } put(n); }
+    }));
+    sh.append(m);
+  });
+}
+function groupOut() {
+  groupSel.forEach(i => scene().tracks[i].group = '');
+  saveNow(); endGrouping(); toast('已移出資料夾');
+}
+$('#groupPut').onclick = groupPut;
+$('#groupOut').onclick = groupOut;
+$('#groupCancel').onclick = endGrouping;
+
 /* ------------------------------------------------------------------ layouts */
 function isFit() {
   if (cfg.layout === 'fit') return true;
@@ -537,16 +738,16 @@ function fitGrid() {
   const W = box.clientWidth - gap * 2, H = box.clientHeight - gap * 2;
   let best = null;
   for (let cols = 2; cols <= 10; cols++) {
-    const rows = Math.ceil(TRACKS / cols);
+    const N = Math.max(1, visibleCount), rows = Math.ceil(N / cols);
     const w = (W - gap * (cols - 1)) / cols, h = (H - gap * (rows - 1)) / rows;
     if (w <= 0 || h <= 0) continue;
     // ideal tile is about 1.5× wider than tall; penalise very flat or very tall tiles
     const ratio = w / h, shape = ratio > 1.5 ? 1.5 / ratio : ratio / 1.5;
-    const score = Math.min(w / 1.5, h) * (0.6 + 0.4 * shape) * (1 - 0.06 * (rows * cols - TRACKS));
+    const score = Math.min(w / 1.5, h) * (0.6 + 0.4 * shape) * (1 - 0.06 * (rows * cols - N));
     if (!best || score > best.score) best = { cols, rows, w, h, score };
   }
   if (!best) return;
-  const tf = clamp(Math.min(best.h / 5.2, best.w / 7.5), 10, fs * 1.25);
+  const tf = clamp(Math.min(best.h / 5.2, best.w / 7.5), 10, fs * 1.6);
   const root = document.body.style;
   root.setProperty('--cols', best.cols); root.setProperty('--rows', best.rows);
   root.setProperty('--gap', gap + 'px'); root.setProperty('--tf', tf.toFixed(1) + 'px');
@@ -590,7 +791,9 @@ function trackActions(t) {
     const loop = btn('⟲ 循環', '', () => { if (lockedMsg()) return; c.repeat = !c.repeat; saveSoon(); t.render(); upd(); });
     const set = btn('⚙ 設定', '', () => { closeSheet(); trackDialog(t); });
     if (scene().locked) set.style.display = 'none';
-    b1.append(play, stop, fade); b2.append(loop, set);
+    const grp = btn('📁 放進資料夾', '', () => { closeSheet(); startGrouping([t.i]); });
+    if (scene().locked) grp.style.display = 'none';
+    b1.append(play, stop, fade); b2.append(loop, grp, set);
     const vl = el('div', 'lbl2'); const vt = el('span'); vl.append(el('span', null, '音量'), vt);
     const vol = el('input'); vol.type = 'range'; vol.min = 0; vol.max = 100; vol.value = c.volume;
     vol.oninput = () => { c.volume = +vol.value; if (t.media && !t.fading) setVol(t.media, c.volume / 100); vt.textContent = c.volume + '%'; t.render(); saveSoon(); };
@@ -625,7 +828,7 @@ $('#sceneBtn').onclick = () => sceneMenu();
 function bindScene() {
   se.forEach(releaseSe);
   tracks.forEach(t => t.rebind());
-  renderSe(); updateHeader(); updateLockUi(); saveSoon();
+  renderSe(); updateHeader(); updateLockUi(); arrange(); saveSoon();
   preloadAll();
 }
 async function preloadAll() { for (const t of tracks) { try { await t.preload(); } catch (e) { } } }
@@ -659,14 +862,13 @@ async function toggleLock() {
 $('#lockBtn').onclick = toggleLock;
 
 async function startReorder() {
-  if (reordering || lockedMsg()) return;
+  if (reordering || grouping || lockedMsg()) return;
   if (tracks.some(t => t.active) && !(await confirmBox('調整順序前需要先停止所有音軌，確定嗎？', '停止並繼續'))) return;
   stopAll();
   orderSnapshot = scene().tracks.slice();
   reordering = true; pickedTrack = -1;
   document.body.classList.add('reorder'); $('#orderBar').hidden = false;
-  tracks.forEach(t => t.render());
-  requestAnimationFrame(fitGrid);
+  arrange();
 }
 function reorderClick(i) {
   if (pickedTrack < 0) pickedTrack = i;
@@ -688,13 +890,13 @@ async function endReorder(keep, lockAfter) {
   if (lockAfter) scene().locked = true;
   tracks.forEach(t => t.rebind());
   updateLockUi(); saveNow(); preloadAll();
-  requestAnimationFrame(fitGrid);
+  arrange();
 }
 $('#orderLock').onclick = () => endReorder(true, true);
 $('#orderDone').onclick = () => endReorder(true, false);
 $('#orderCancel').onclick = () => endReorder(false, false);
 
-function tickAll() { const now = performance.now(); for (const t of tracks) t.tick(now); for (const s of se) if (s.state === 'playing' && s.audio && s.audio.duration) s.bar.style.width = `calc(${(s.audio.currentTime / s.audio.duration) * 100}% - 8px)`; }
+function tickAll() { const now = performance.now(); for (const t of tracks) t.tick(now); if (folderEls.size) renderFolders(); for (const s of se) if (s.state === 'playing' && s.audio && s.audio.duration) s.bar.style.width = `calc(${(s.audio.currentTime / s.audio.duration) * 100}% - 8px)`; }
 
 /* ------------------------------------------------------------------ dialogs */
 let modalClose = null;
@@ -892,6 +1094,9 @@ function sceneMenu() {
     add(scene().locked ? '⇅ 調整音軌順序（已鎖定，請先解鎖）' : '⇅ 調整音軌順序', startReorder);
     add(scene().locked ? '🔓 解除鎖定…' : '🔒 確認並鎖定此場次…', toggleLock);
     m.append(el('hr'));
+    add(scene().locked ? '📁 整理資料夾（已鎖定，請先解鎖）' : '📁 整理資料夾（選多軌放進同一夾）', () => startGrouping([]));
+    if (folders().length) { add('▼ 展開全部資料夾', () => setAllFolders(false)); add('▲ 收起全部資料夾', () => setAllFolders(true)); }
+    m.append(el('hr'));
     add('💾 匯出全部場次（含音樂，存成一個 zip）…', () => exportCmd(true));
     add('💾 匯出目前場次（含音樂）…', () => exportCmd(false));
     add('⇩ 匯入場次（手機版或電腦版匯出的 zip）…', importCmd);
@@ -907,6 +1112,7 @@ async function confirmStop() {
 }
 async function switchScene(i) {
   if (reordering) return;
+  if (grouping) endGrouping();
   if (i < 0 || i >= cfg.scenes.length || i === cfg.current) return;
   if (!(await confirmStop())) return;
   stopAll(); cfg.current = i; bindScene();
@@ -954,13 +1160,18 @@ function parseIni(text) {
     const k = line.slice(0, eq).trim(), v = line.slice(eq + 1);
     const sm = sec.match(/^Scene(\d+)(?:\.(Track|SE)(\d+))?$/); if (!sm) continue;
     const sc = at(+sm[1] - 1);
-    if (!sm[2]) { if (k === 'Name') sc.name = v; else if (k === 'Locked') sc.locked = v === '1'; continue; }
+    if (!sm[2]) {
+      if (k === 'Name') sc.name = v; else if (k === 'Locked') sc.locked = v === '1';
+      else if (k === 'Folders') sc.folders = v.split('|').filter(Boolean).map(x => { const i = x.lastIndexOf(':'); return i > 0 ? { name: x.slice(0, i), collapsed: x.slice(i + 1) === '1' } : { name: x, collapsed: false }; });
+      continue;
+    }
     const n = +sm[3] - 1;
     if (sm[2] === 'Track' && n >= 0 && n < TRACKS) {
       const t = sc.tracks[n];
       if (k === 'File') t._path = v; else if (k === 'Title') t.title = v;
       else if (k === 'Start') t.start = parseFloat(v) || 0; else if (k === 'End') t.end = parseFloat(v) || 0;
       else if (k === 'Volume') t.volume = clamp(parseInt(v, 10) || 80, 0, 100); else if (k === 'Repeat') t.repeat = v === '1';
+      else if (k === 'Group') t.group = v;
     } else if (sm[2] === 'SE' && n >= 0 && n < SES) {
       const e = sc.se[n]; if (k === 'Name') e.name = v; else if (k === 'File') e._path = v;
     }
@@ -1070,10 +1281,11 @@ async function exportCmd(all) {
     let ini = '\uFEFF; 戲劇音樂播放台 場次檔 — 在播放台按「場次 > 匯入場次」選擇這個 zip\r\n';
     for (let i = 0; i < scenes.length; i++) {
       const sc = scenes[i], pre = 'Scene' + (i + 1);
-      ini += `\r\n[${pre}]\r\nName=${iniEscape(sc.name)}\r\n` + (sc.locked ? 'Locked=1\r\n' : '');
+      ini += `\r\n[${pre}]\r\nName=${iniEscape(sc.name)}\r\n` + (sc.locked ? 'Locked=1\r\n' : '')
+        + ((sc.folders || []).length ? 'Folders=' + sc.folders.map(x => iniEscape(x.name) + ':' + (x.collapsed ? 1 : 0)).join('|') + '\r\n' : '');
       for (let t = 0; t < TRACKS; t++) {
         const tr = sc.tracks[t]; if (!tr.fileId && !tr.title) continue;
-        ini += `[${pre}.Track${t + 1}]\r\nFile=${await pack(tr.fileId, tr.fileName)}\r\nTitle=${iniEscape(tr.title)}\r\nStart=${f(tr.start)}\r\nEnd=${f(tr.end)}\r\nVolume=${tr.volume}\r\nRepeat=${tr.repeat ? 1 : 0}\r\n`;
+        ini += `[${pre}.Track${t + 1}]\r\nFile=${await pack(tr.fileId, tr.fileName)}\r\nTitle=${iniEscape(tr.title)}\r\nStart=${f(tr.start)}\r\nEnd=${f(tr.end)}\r\nVolume=${tr.volume}\r\nRepeat=${tr.repeat ? 1 : 0}\r\n` + (tr.group ? `Group=${iniEscape(tr.group)}\r\n` : '');
       }
       for (let e = 0; e < SES; e++) {
         const x = sc.se[e]; if (!x.fileId && !x.name) continue;
@@ -1129,6 +1341,7 @@ function guessType(n) {
 /* ------------------------------------------------------------------ Android back button */
 window.handleBack = function () {
   if (reordering && $('#modal').hidden) { endReorder(false, false); return true; }
+  if (grouping && $('#modal').hidden) { endGrouping(); return true; }
   if (!$('#modal').hidden) { closeSheet(); return true; }
   if (!$('#videoLayer').hidden) { if (videoOwner) videoOwner.stop(); else hideVideo(); return true; }
   return false;
@@ -1143,13 +1356,30 @@ document.addEventListener('pointerdown', keepAwake, { once: true });
 /* ------------------------------------------------------------------ switch between the 20-track and 30-track web pages */
 // all web editions live on the same site: 20 at the root, 30 at /30/, 40 at /40/
 const WEB_EDITIONS = [20, 30, 40];
+function siteRoot() {
+  // /drama-player/, /drama-player/30/, /drama-player/40/index.html … → /drama-player/
+  let p = location.pathname.replace(/index\.html$/, '');
+  p = p.replace(/\/(30|40)\/?$/, '/');
+  return p.endsWith('/') ? p : p + '/';
+}
 function otherEditions() {
   if (!/^https?:/.test(location.protocol)) return [];      // not available inside the Android app
-  const base = ED.tracks > 20 ? '../' : './';
+  const root = siteRoot();
   return WEB_EDITIONS.filter(n => n !== ED.tracks).map(n => ({
-    url: n === 20 ? base : base + n + '/',
+    url: n === 20 ? root : root + n + '/',
     label: n === 20 ? '切換到 20 軌一般版' : `切換到 ${n} 軌特別版`
   }));
+}
+function editionMenu() {
+  const oes = otherEditions(); if (!oes.length) return;
+  openSheet(sh => {
+    sh.append(el('h2', null, '切換版本'));
+    const m = el('div', 'menu');
+    m.append(btn(`● ${TRACKS} 軌${ED.label ? '特別版' : '一般版'}（目前）`, 'cur', () => closeSheet()));
+    oes.forEach(o => m.append(btn('⇄ ' + o.label, '', () => { closeSheet(); switchEdition(o); })));
+    sh.append(m);
+    sh.append(el('div', 'note', '三個版本的場次與音樂分開存放，切換不會互相影響。'));
+  });
 }
 async function switchEdition(o) {
   if (!o) return;
@@ -1161,6 +1391,8 @@ async function switchEdition(o) {
 /* ------------------------------------------------------------------ web app (iPhone / iPad / browsers) */
 function setupWebApp() {
   if (!/^https?:/.test(location.protocol)) return;          // inside the Android app: nothing to do
+  const eb = $('#edBtn'); eb.hidden = false; eb.textContent = TRACKS + ' 軌 ⇄'; eb.title = '切換 20／30／40 軌版本';
+  eb.onclick = editionMenu;
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js?v=' + VERSION + '&e=' + ED.id).catch(() => { });
   }
@@ -1192,7 +1424,7 @@ function setupWebApp() {
   try { await DB.open(); } catch (e) { info('錯誤', '無法開啟儲存空間：' + e.message); }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   buildTracks(); buildSe();
-  tracks.forEach(t => t.render()); renderSe(); updateHeader(); updateLockUi(); applyLayout();
+  tracks.forEach(t => t.render()); renderSe(); updateHeader(); updateLockUi(); applyLayout(); arrange();
   setInterval(tickAll, 100);
   setupWebApp();
   preloadAll();

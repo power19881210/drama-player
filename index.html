@@ -18,6 +18,7 @@
 <body>
 <header id="top">
   <div class="brand"><span class="t">戲劇音樂播放台</span><span class="ver" id="ver"></span></div>
+  <button id="edBtn" class="b edbtn" hidden></button>
   <button id="sceneBtn" class="scene"></button>
   <div class="topbtns">
     <button id="stopAll" class="b red">■ 全部停止</button>
@@ -34,6 +35,14 @@
     <button id="orderCancel" class="b small">✕ 取消還原</button>
     <button id="orderDone" class="b small blue">完成</button>
     <button id="orderLock" class="b small green">✓ 確認並鎖定</button>
+  </span>
+</div>
+<div id="groupBar" hidden>
+  <span class="otxt" id="groupTxt"></span>
+  <span class="obtns">
+    <button id="groupCancel" class="b small">✕ 取消</button>
+    <button id="groupOut" class="b small">移出資料夾</button>
+    <button id="groupPut" class="b small green">📁 放進資料夾…</button>
   </span>
 </div>
 <main id="tracks"></main>
