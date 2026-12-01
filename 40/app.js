@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '2.6';
+const VERSION = '2.7';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -1100,6 +1100,11 @@ function settingsDialog() {
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { st.textContent = '已使用儲存空間：約 ' + Math.round((e.usage || 0) / 1048576) + ' MB'; }).catch(() => st.textContent = '');
     else st.textContent = '';
     sh.append(el('div', 'note', '戲劇音樂播放台 手機版 v' + VERSION + (ED.label ? '（' + ED.label + '）' : '（20 軌）') + '\n音樂檔會存在 App 裡，刪除 App 會一併刪除。'));
+    { const cr = el('div', 'credit');
+      cr.append(el('b', null, '設計：屏東縣復興國小 專輔老師 張育宏 與 Claude 共同協作'),
+        el('div', null, '除了戲劇課程，學校活動展演與運動會的音樂播放都可以使用。'));
+      const m = el('a', null, 'Email：yuhungcareu@gmail.com'); m.href = 'mailto:yuhungcareu@gmail.com'; cr.append(m, el('b', 'free', '免費使用，請勿拿來營利。'));
+      sh.append(cr); }
     const oes = otherEditions();
     if (oes.length) sh.append(row('切換版本', ...oes.map(o => btn('⇄ ' + o.label.replace('切換到 ', ''), 'blue', () => { closeSheet(); switchEdition(o); }))));
     if (oes.length) sh.append(el('div', 'note', '各版本的場次與音樂分開存放，切換不會互相影響。'));
