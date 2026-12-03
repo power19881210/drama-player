@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '2.8';
+const VERSION = '2.9';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -1109,7 +1109,8 @@ function settingsDialog() {
     if (oes.length) sh.append(row('切換版本', ...oes.map(o => btn('⇄ ' + o.label.replace('切換到 ', ''), 'blue', () => { closeSheet(); switchEdition(o); }))));
     if (oes.length) sh.append(el('div', 'note', '各版本的場次與音樂分開存放，切換不會互相影響。'));
     if (!window.Android) { const gl = el('a', 'b', '📖 安裝指南（電腦／Android／iPhone）'); gl.href = siteRoot() + 'install.html'; gl.target = '_blank'; gl.style.cssText = 'display:inline-block;text-decoration:none;margin:.4em .5em .4em 0'; sh.append(gl);
-      const dl = el('a', 'b', '⬇ 下載電腦版／Android'); dl.href = siteRoot() + 'download.html'; dl.target = '_blank'; dl.style.cssText = gl.style.cssText; sh.append(dl); }
+      const dl = el('a', 'b', '⬇ 下載電腦版／Android'); dl.href = siteRoot() + 'download.html'; dl.target = '_blank'; dl.style.cssText = gl.style.cssText; sh.append(dl);
+      const ug = el('a', 'b', '📘 使用指南'); ug.href = siteRoot() + 'usage.html'; ug.target = '_blank'; ug.style.cssText = gl.style.cssText; sh.append(ug); }
     const b = el('div', 'btns');
     b.append(btn('取消', '', () => closeSheet()), btn('確定', 'green', () => {
       cfg.fadeSeconds = clamp(parseInt(fade.value, 10) || 3, 1, 30);

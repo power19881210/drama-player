@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#161a29">
+<title>戲劇音樂播放台｜使用指南</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --stage:#161a29; --wing:#1f2438; --board:#262c44; --line:#363d5c;
+  --ink:#f3efe6; --mute:#a9adbf; --body:#dcd8d0;
+  --gold:#f2b134; --green:#3ecf7a; --pink:#ff6fb0; --blue:#4d9fff; --purple:#b07cff; --red:#ef5350;
+  --serif:"Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU",serif;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--stage);color:var(--ink);font:17px/1.8 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+
+.top{padding:44px 0 34px;background:radial-gradient(50% 90% at 85% 0%,rgba(242,177,52,.14),transparent 70%)}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+.crumbs{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;margin-bottom:26px}
+.crumbs a{color:var(--mute);text-decoration:none} .crumbs a:hover{color:var(--ink)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,5.4vw,64px);line-height:1.12;margin:0 0 14px;letter-spacing:.02em}
+.intro{color:var(--body);max-width:34em;margin:0;font-size:18px}
+
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;align-items:start;padding-bottom:40px}
+.toc{position:sticky;top:20px;border-left:2px solid var(--line);padding:4px 0}
+.toc a{display:block;color:var(--mute);text-decoration:none;padding:5px 0 5px 16px;margin-left:-2px;border-left:2px solid transparent;font-size:15px;line-height:1.5}
+.toc a:hover{color:var(--ink)}
+.toc a.on{color:var(--gold);border-left-color:var(--gold);font-weight:700}
+main{max-width:760px}
+
+section{padding:8px 0 40px;border-bottom:1px solid var(--line);margin-bottom:34px}
+section:last-child{border-bottom:0}
+h2{font-family:var(--serif);font-weight:900;font-size:clamp(25px,3vw,32px);line-height:1.3;margin:0 0 14px}
+h3{font-size:19px;margin:26px 0 8px}
+h4{font-size:15px;margin:0 0 6px;color:var(--gold)}
+p,li,dd{color:var(--body)}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:1.3em}
+li{margin:6px 0}
+b{color:var(--ink)}
+.lede{font-size:18px}
+
+.k{display:inline-block;background:#2f3655;color:var(--ink);border-radius:8px;padding:0 .5em;margin:0 1px;font-size:.92em;font-weight:700;line-height:1.7;white-space:nowrap;border-bottom:2px solid #20263b}
+.k.red{background:var(--red)} .k.purple{background:#7d4fd6}
+.m{display:inline-block;background:#2f3655;border-radius:8px;padding:0 .55em;font-size:.92em;font-weight:700;color:var(--ink)}
+.m i{font-style:normal;color:var(--gold);margin:0 .35em}
+kbd{display:inline-block;font-family:var(--sans);font-size:.85em;font-weight:700;background:var(--ink);color:#1a1d2b;border-radius:6px;padding:0 .45em;border-bottom:3px solid #b9b4a8;line-height:1.6}
+.tip{background:#232a45;border-left:4px solid var(--blue);border-radius:0 10px 10px 0;padding:10px 14px}
+.cap{font-size:14px;color:var(--mute)}
+
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps>li{counter-increment:s;position:relative;padding-left:52px;margin:14px 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;background:var(--gold);color:#2a1d00;font-weight:900;display:grid;place-items:center;font-size:17px}
+.steps.small>li{padding-left:40px} .steps.small>li::before{width:28px;height:28px;font-size:14px;top:2px}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 16px}
+.two>div{background:var(--wing);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.two .pc{border-top:3px solid var(--blue)} .two .mob{border-top:3px solid var(--green)}
+.two .mob h4{color:var(--green)} .two .pc h4{color:var(--blue)}
+.two ul{margin:0;padding-left:1.15em} .two p:last-child{margin:0}
+
+.demo{display:grid;grid-template-columns:repeat(3,minmax(0,190px));gap:10px;margin:10px 0 6px}
+.tile{--c:var(--gold);position:relative;background:#2c334f;border-radius:12px;min-height:100px;padding:9px 30px 20px 12px;box-shadow:inset 5px 0 0 var(--c)}
+.c-gold{--c:var(--gold)} .c-green{--c:var(--green)} .c-pink{--c:var(--pink)}
+.tile .n{display:block;font-size:13px;color:var(--mute);font-weight:700} .tile .n b{margin-left:.6em;font-weight:700}
+.tile .t{display:block;font-weight:700;line-height:1.35;color:var(--ink)}
+.tile .more{position:absolute;right:8px;top:7px;background:#3a4266;border-radius:6px;padding:0 6px;font-size:13px;color:var(--ink)}
+.tile .vol{position:absolute;right:10px;top:34px;bottom:22px;width:6px;border-radius:3px;background:#20263b}
+.tile .vol i{position:absolute;left:0;right:0;bottom:0;height:70%;border-radius:3px;background:var(--blue)}
+.tile .bar{position:absolute;left:12px;right:12px;bottom:8px;height:4px;border-radius:2px;background:#20263b;overflow:hidden}
+.tile .bar i{display:block;height:100%;width:0}
+.tile.is-play{background:#1e4a35;box-shadow:inset 5px 0 0 var(--c),0 0 0 2px var(--green)}
+.tile.is-play .n b{color:var(--green)} .tile.is-play .bar i{width:40%;background:var(--green)}
+.tile.is-pause{background:#4a3a12;box-shadow:inset 5px 0 0 var(--c),0 0 0 2px var(--gold)}
+.tile.is-pause .n b{color:var(--gold)} .tile.is-pause .bar i{width:62%;background:var(--gold)}
+.chip{position:absolute;right:24px;bottom:16px;font-size:12px;font-weight:700;border-radius:6px;padding:1px 8px;color:#fff}
+.chip.fade{background:#7d4fd6} .chip.stop{background:var(--red)}
+.tile.folder{background:color-mix(in srgb,var(--c) 20%,#1d2030);border:1px solid color-mix(in srgb,var(--c) 50%,#1d2030)}
+.tile.folder .n{color:var(--c)}
+.tile .fx{position:absolute;right:10px;bottom:6px;font-size:13px;color:var(--mute)}
+
+.flow{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin:10px 0}
+.flow>span{background:var(--wing);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;color:var(--mute);line-height:2}
+.flow .z{background:var(--gold);color:#2a1d00;font-weight:900;border:0;border-radius:999px;padding:4px 14px;position:relative}
+
+.checks{list-style:none;padding:0}
+.checks li{position:relative;padding-left:36px;margin:10px 0}
+.checks li::before{content:"";position:absolute;left:0;top:5px;width:20px;height:20px;border:2px solid var(--gold);border-radius:5px}
+
+.keys{border-collapse:collapse;width:100%}
+.keys td{padding:10px 12px;border-bottom:1px solid var(--line);color:var(--body)}
+.keys td:first-child{white-space:nowrap;width:1%}
+
+.faq dt{font-weight:700;margin:18px 0 4px;font-size:18px}
+.faq dd{margin:0}
+
+.plain>div{border-top:3px solid var(--line)}
+.plain>div:first-child{border-top-color:var(--green)} .plain>div:last-child{border-top-color:var(--red)}
+.plain>div:first-child h4{color:var(--green)} .plain>div:last-child h4{color:var(--red)}
+
+.credit{background:var(--wing);border-top:1px solid var(--line);padding:40px 0 48px}
+.credit .wrap{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
+.credit img{width:64px;height:64px;border-radius:18px}
+.credit p{margin:0 0 4px;color:var(--mute)}
+.credit .who{font-family:var(--serif);font-weight:900;font-size:20px;color:var(--ink)}
+.credit .free{color:var(--gold);font-weight:700}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;gap:0}
+  .toc{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;border:0;background:rgba(22,26,41,.96);
+       backdrop-filter:blur(6px);padding:10px 0;margin:0 -28px 18px;padding-left:28px;scrollbar-width:none}
+  .toc::-webkit-scrollbar{display:none}
+  .toc a{flex:none;border:0;margin:0;padding:5px 14px;background:#2a3150;border-radius:999px;color:var(--ink);font-size:14px}
+  .toc a.on{background:var(--gold);color:#2a1d00}
+  html{scroll-padding-top:64px}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .wrap{padding:0 18px} .toc{margin:0 -18px 14px;padding-left:18px}
+  .top{padding:28px 0 22px}
+  .two{grid-template-columns:1fr}
+  .demo{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tile{min-height:88px;padding:7px 22px 18px 9px;font-size:14px} .tile .n b{display:none}
+  .chip{right:18px;font-size:11px;padding:0 5px} .tile .fx{display:none}
+  .flow{grid-template-columns:1fr;text-align:center} .flow .z{justify-self:center}
+  .credit .wrap{grid-template-columns:1fr}
+}
+@media print{
+  .toc,.crumbs{display:none} body{background:#fff;color:#111} .layout{display:block}
+  p,li,dd,.keys td{color:#222} b,h2,h3{color:#000}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header class="top"><div class="wrap">
+  <nav class="crumbs"><a href="./">播放台（網頁版）</a><a href="download.html">下載</a><a href="install.html">安裝指南</a></nav>
+  <h1>使用指南</h1>
+  <p class="intro">戲劇課程、學校活動展演、運動會都適用。電腦版和手機、平板、網頁版的操作大致一樣，不同的地方會左右並列說明。</p>
+</div></header>
+<div class="wrap layout">
+  <nav class="toc" aria-label="目錄"><a href="#start">五分鐘上手</a><a href="#add">放入音樂</a><a href="#play">播放、暫停、淡出</a><a href="#se">音效按鈕</a><a href="#scene">場次</a><a href="#layout">按鈕模式與清單模式</a><a href="#folder">資料夾</a><a href="#lock">調整順序與鎖定</a><a href="#tracks">20／30／40 軌</a><a href="#move">換電腦、帶隨身碟、手機互傳</a><a href="#video">影片與投影機（電腦版）</a><a href="#keys">電腦版快捷鍵</a><a href="#check">演出前檢查</a><a href="#faq">常見問題</a></nav>
+  <main><section id="start"><h2>五分鐘上手</h2>
+<p class="lede">第一次使用，照著這五步做，就能準備好一場演出。</p>
+<ol class="steps">
+<li><b>選軌數。</b>左上角 <span class="k">20 軌 ⇄</span> 可以換成 30 軌或 40 軌。戲劇課 20 軌通常夠用，運動會、整天的活動建議 30 或 40 軌。</li>
+<li><b>為這場活動開一個場次。</b>按藍色的 <span class="k">場次</span> 選 <span class="k">＋ 新增場次</span>，再用 <span class="k">重新命名目前場次</span> 取個好認的名字，例如「五年甲班 小王子」或「校慶運動會」。</li>
+<li><b>放入音樂。</b>照演出順序把音樂放進第 1、2、3… 軌（方法見下一節）。</li>
+<li><b>整理。</b>需要時調整順序、把同一幕的音樂收進資料夾、設定起點終點和音量。</li>
+<li><b>上台前鎖定。</b>按 <span class="k">🔓 鎖定</span>，這個場次就只能播放、不能修改，演出時不怕手滑改到設定。</li>
+</ol></section><section id="add"><h2>放入音樂</h2>
+<p>每一軌放一個音樂或影片檔。mp3、wav、m4a、wma、mp4 都可以。</p>
+<div class="two"><div class="pc"><h4>電腦版</h4><ul>
+<li>把檔案從資料夾<b>直接拖曳</b>到某一軌上。</li>
+<li>一次拖好幾個檔案，會從那一軌開始<b>依序填入後面的空軌</b>。</li>
+<li>或按那一軌的 <span class="k">⚙</span> 設定 › 選擇檔案。</li>
+</ul></div><div class="mob"><h4>手機、平板、網頁版</h4><ul>
+<li>點一下<b>空白的格子</b>，選擇音樂檔。</li>
+<li>已經有音樂的格子：按右上角 <span class="k">⋯</span> › <span class="k">⚙ 設定</span> 更換。</li>
+<li>音樂會存進 App（或瀏覽器）裡，原本的檔案刪掉也不影響。</li>
+</ul></div></div>
+<h3>設定這一軌</h3>
+<p>在 <span class="k">⚙ 設定</span> 裡可以改：</p>
+<ul>
+<li><b>名稱</b>：畫面上顯示的字，例如「第二幕 暴風雨」。</li>
+<li><b>起點、終點</b>：只播其中一段，例如從 0:12 開始、1:30 結束，前奏太長的歌很好用。</li>
+<li><b>音量</b>：這一軌一開始的音量。</li>
+<li><b>循環播放</b>：播完自動從頭再播，適合背景音樂、進場音樂。</li>
+</ul></section><section id="play"><h2>播放、暫停、淡出</h2>
+<div class="demo"><div class="tile c-gold is-play"><span class="n">1<b>▶ 播放中</b></span><span class="more">⋯</span><span class="t">開場音樂</span><span class="vol"><i></i></span><span class="chip fade">淡出</span><span class="bar"><i></i></span></div><div class="tile c-gold "><span class="n">2<b></b></span><span class="more">⋯</span><span class="t">主持人進場</span><span class="vol"><i></i></span><span class="bar"><i></i></span></div><div class="tile c-green is-pause"><span class="n">3<b>❚❚ 暫停</b></span><span class="more">⋯</span><span class="t">大會舞</span><span class="vol"><i></i></span><span class="chip stop">■ 停止</span><span class="bar"><i></i></span></div></div>
+<p class="cap">按鈕模式的樣子：綠框是播放中，金框是暫停中。右邊直條是音量。</p>
+<div class="two"><div class="pc"><h4>電腦版</h4><ul>
+<li><b>點一下按鈕</b>：播放；再點一下：暫停；再點：繼續。</li>
+<li>播放中，右下角紫色 <span class="k">淡出</span>：聲音慢慢變小後停止。</li>
+<li>暫停中，右下角紅色 <span class="k">■ 停止</span>：停止並回到開頭。</li>
+<li><b>右鍵</b>或 <span class="k">⋯</span>：停止、淡出、循環、音量、設定。</li>
+<li>點最下方的進度條可以跳到指定位置。</li>
+</ul></div><div class="mob"><h4>手機、平板、網頁版</h4><ul>
+<li><b>點一下格子</b>：播放；再點一下：暫停；再點：繼續。</li>
+<li>播放中，右下角 <span class="k">淡出</span>；暫停中，右下角 <span class="k">■ 停止</span>。</li>
+<li>右上角 <span class="k">⋯</span>：停止、淡出、循環、音量、設定。</li>
+<li>點最下方的進度條可以跳到指定位置。</li>
+</ul></div></div>
+<h3>音量</h3>
+<p>每一格右邊的直條就是音量，<b>上下拖曳</b>或點一下位置就能調整；電腦版也可以用滑鼠滾輪。</p>
+<h3>同時控制全部</h3>
+<p>上方的 <span class="k red">■ 全部停止</span> 會立刻停掉所有音樂和音效；<span class="k purple">全部淡出</span> 會讓正在播的音樂一起慢慢淡出。換幕、典禮結束、臨時出狀況時最好用。</p>
+<p class="tip">淡出要幾秒，可以在 <span class="k">⚙ 設定</span> 裡改（預設 3 秒）。</p></section><section id="se"><h2>音效按鈕</h2>
+<p>畫面最下方有 10 個音效按鈕，放掌聲、鈴聲、雷聲、敲門聲這類短音效，和上面的音樂可以同時播放。</p>
+<div class="two"><div class="pc"><h4>電腦版</h4><ul>
+<li>按一下播放，再按暫停，再按繼續。</li>
+<li><b>右鍵</b>：停止。</li>
+<li>鍵盤 <kbd>F1</kbd>～<kbd>F10</kbd> 對應第 1～10 個音效。</li>
+<li>把音效檔拖到按鈕上就能換；或按 <span class="k">⚙ 音效設定</span>。</li>
+</ul></div><div class="mob"><h4>手機、平板、網頁版</h4><ul>
+<li>按一下播放，再按暫停，再按繼續。</li>
+<li><b>長按</b>：停止。</li>
+<li>按 <span class="k">⚙ 音效設定</span> 選擇音效檔和名稱。</li>
+</ul></div></div>
+<p>右邊的 <span class="k">■ 停止音效</span> 會停掉全部音效；音效有自己的音量條。</p></section><section id="scene"><h2>場次：每個班級、每場活動各一份</h2>
+<p>一個場次＝一整套音樂和音效。不同班級、不同齣戲、不同活動各開一個場次，切換場次就換好整套設定，彼此不會互相影響。</p>
+<p>按藍色的 <span class="k">場次：…</span> 按鈕：</p>
+<ul>
+<li>點場次名稱：切換到那個場次。</li>
+<li><span class="k">＋ 新增場次</span>：開一個空白場次（沿用目前的音效）。</li>
+<li><span class="k">複製目前場次</span>：同一齣戲換班級演時，複製一份再修改最快。</li>
+<li><span class="k">重新命名目前場次</span>、<span class="k">上移／下移目前場次</span>、<span class="k">刪除目前場次</span>。</li>
+</ul>
+<p class="tip">電腦版可以用 <kbd>Ctrl</kbd> + <kbd>PageUp</kbd>／<kbd>PageDown</kbd> 快速切換場次。所有修改都會自動儲存，不用另外按存檔。</p></section><section id="layout"><h2>按鈕模式與清單模式</h2>
+<p>兩種畫面可以隨時切換，音樂和設定都一樣：</p>
+<ul>
+<li><b>按鈕模式</b>：所有音軌排成大按鈕，一次全部看到，適合平板、觸控螢幕和演出時使用。</li>
+<li><b>清單模式</b>：每一軌一列，有完整的按鈕、時間和進度條，適合準備、整理的時候。</li>
+</ul>
+<div class="two"><div class="pc"><h4>電腦版</h4><p>右上角 <span class="k">⊞ 按鈕模式</span>／<span class="k">☰ 清單模式</span>，或按 <kbd>F12</kbd>。</p>
+<p>字太小可以到 <span class="k">⚙ 設定</span> › 文字大小，選「大」或「特大」。</p></div><div class="mob"><h4>手機、平板、網頁版</h4><p>右上角 <span class="k">⊞</span> 切換。手機直拿時會自動排成適合手機的大小，平板 6～13 吋都能一頁放下全部音軌。</p></div></div></section><section id="folder"><h2>資料夾：把同一幕、同一組收在一起</h2>
+<p>音軌多的時候，把同一幕、同一個節目的音樂收進資料夾，畫面會清爽很多。資料夾可以收起或展開，每個資料夾有自己的顏色，裡面的音軌左邊也有同色的線。</p>
+<div class="demo">
+<div class="tile folder c-pink"><span class="n">📁 3 軌</span><span class="more">⋯</span><span class="t">第一幕 森林的早晨</span><span class="fx">▼ 展開</span></div>
+<div class="tile c-gold "><span class="n">5<b></b></span><span class="more">⋯</span><span class="t">中場休息</span><span class="vol"><i></i></span><span class="bar"><i></i></span></div><div class="tile c-gold "><span class="n">6<b></b></span><span class="more">⋯</span><span class="t">謝幕曲</span><span class="vol"><i></i></span><span class="bar"><i></i></span></div></div>
+<p class="cap">收起來的資料夾（粉紅色）。點一下就展開，排列時依照號碼，例如 1 2 3 📁 4 5 6 7。</p>
+<h3>建立資料夾</h3>
+<ol class="steps small">
+<li>按上方 <span class="k">📁</span>（或 <span class="k">場次</span> › <span class="k">📁 整理資料夾</span>）。</li>
+<li>點選要放在一起的音軌（可以點好幾個）。</li>
+<li>按 <span class="k">📁 放進資料夾…</span>，選一個資料夾或輸入新名稱。</li>
+<li>按 <span class="k">完成</span>。</li>
+</ol>
+<h3>資料夾的其他功能</h3>
+<p>在資料夾上按 <span class="k">⋯</span>（電腦版也可以按右鍵）：</p>
+<ul>
+<li><span class="k">🎨 換資料夾顏色…</span>：金、藍、綠、粉紅、紫、青、橘、紅八種。</li>
+<li><span class="k">✏️ 重新命名資料夾</span>、<span class="k">📁 調整資料夾裡的音軌…</span>。</li>
+<li><span class="k">■ 停止資料夾裡的全部音軌</span>。</li>
+<li><span class="k">解散資料夾</span>：音軌移出來，不會刪除音樂。</li>
+</ul>
+<p class="tip"><span class="k">場次</span> 選單裡有 <span class="k">▼ 展開全部資料夾</span>、<span class="k">▲ 收起全部資料夾</span>。</p></section><section id="lock"><h2>調整順序與鎖定</h2>
+<h3>調整順序</h3>
+<div class="two"><div class="pc"><h4>電腦版</h4><p>右上角 <span class="k">⇅ 排序</span>。</p></div><div class="mob"><h4>手機、平板、網頁版</h4><p><span class="k">場次</span> › <span class="k">⇅ 調整音軌順序</span>。</p></div></div>
+<ol class="steps small">
+<li>先點<b>要移動</b>的音軌。</li>
+<li>再點<b>要放的位置</b>，其他音軌會自動往後挪。</li>
+<li>排好後按 <span class="k">✓ 確認並鎖定</span>；改變主意就按 <span class="k">✕ 取消還原</span>。</li>
+</ol>
+<h3>鎖定</h3>
+<p>演出前按 <span class="k">🔓 鎖定</span>（或 <span class="k">場次</span> › <span class="k">🔒 確認並鎖定此場次</span>），場次名稱前會出現 🔒。</p>
+<div class="two plain"><div><h4>鎖定後可以</h4><p>播放、暫停、停止、淡出、調音量</p></div>
+<div><h4>鎖定後不能</h4><p>換檔案、改名稱、調整順序、改音效、刪除或改名場次</p></div></div>
+<p>要修改時再按一次解鎖。每個場次分開鎖定。</p></section><section id="tracks"><h2>20／30／40 軌</h2>
+<p>同一個程式就能切換 20、30、40 軌，不用另外安裝。按左上角 <span class="k">20 軌 ⇄</span> 選要的軌數。</p>
+<ul>
+<li>三種軌數的場次分開存放：切到 40 軌看不到 20 軌的場次是正常的，切回去就在。</li>
+<li>電腦版切換時程式會自動重新開啟一下，下次打開會停在上次用的軌數。</li>
+<li>網頁版 20、30、40 軌是三個網址，左上角一樣可以互相切換。</li>
+</ul>
+<div class="two"><div class="pc"><h4>電腦版</h4><p><b>把場次搬到別的軌數：</b><span class="k">場次</span> › <span class="k">⇄ 複製這個場次到 30 軌</span>（或 20、40 軌）。複製完會問要不要直接切換過去。</p>
+<p>從多變少（例如 30 → 20）時，第 21 軌以後放不下，會先提醒。</p></div><div class="mob"><h4>手機、平板、網頁版</h4><p><b>把場次搬到別的軌數：</b>先 <span class="k">💾 匯出目前場次</span>，切換軌數後再 <span class="k">⇩ 匯入場次</span>。</p></div></div></section><section id="move"><h2>換電腦、帶隨身碟、手機互傳</h2>
+<h3>帶到公用電腦（電腦版）</h3>
+<p>最簡單的方法：<span class="m">場次<i>›</i>★ 匯出成可攜版</span>，選隨身碟。隨身碟裡會有一個「戲劇音樂播放台」資料夾，裡面是程式、全部場次、所有音樂和設定。</p>
+<ul>
+<li>到任何 Windows 10／11 電腦，打開資料夾點兩下 <b>VenuePlayer.exe</b> 就能用，不用安裝。</li>
+<li>隨身碟在別台電腦變成 F:、G: 也沒關係。</li>
+<li>在自己電腦改了場次，再匯出一次到同一個隨身碟就會更新。</li>
+</ul>
+<p class="tip">演出前把整個資料夾複製到那台電腦的桌面再打開，比直接從隨身碟播放更穩定。</p>
+<h3>電腦和手機互傳</h3>
+<div class="flow"><span>電腦版<br><span class="m">場次<i>›</i>匯出給手機版</span></span><span class="z">zip</span><span>手機版<br><span class="m">場次<i>›</i>⇩ 匯入場次</span></span></div>
+<div class="flow"><span>手機版<br><span class="m">場次<i>›</i>💾 匯出全部場次</span></span><span class="z">zip</span><span>電腦版<br><span class="m">場次<i>›</i>匯入場次</span></span></div>
+<p>zip 可以用 LINE、雲端硬碟或傳輸線傳。音樂檔會一起打包在裡面，不用另外複製。</p>
+<h3>備份</h3>
+<p><span class="m">場次<i>›</i>匯出全部場次</span> 一次把所有場次和音樂存起來。手機、iPhone 的音樂存在 App 或瀏覽器裡，刪除 App 或清除 Safari 網站資料會一起不見，重要的場次記得備份。</p></section><section id="video"><h2>影片與投影機（電腦版）</h2>
+<ul>
+<li>mp4 等影片會開在另一個視窗；有接投影機時，會自動在第二個螢幕全螢幕播放。</li>
+<li>按 <kbd>F11</kbd> 或在影片上連點兩下，切換全螢幕。</li>
+<li>要指定哪個螢幕：<span class="k">⚙ 設定</span> › 影片輸出螢幕。</li>
+</ul></section><section id="keys"><h2>電腦版快捷鍵</h2>
+<table class="keys"><tbody>
+<tr><td><kbd>F1</kbd>～<kbd>F10</kbd></td><td>播放／暫停第 1～10 個音效</td></tr>
+<tr><td><kbd>F11</kbd></td><td>影片全螢幕切換</td></tr>
+<tr><td><kbd>F12</kbd></td><td>按鈕模式／清單模式切換</td></tr>
+<tr><td><kbd>Ctrl</kbd> + <kbd>PageUp</kbd></td><td>上一個場次</td></tr>
+<tr><td><kbd>Ctrl</kbd> + <kbd>PageDown</kbd></td><td>下一個場次</td></tr>
+</tbody></table></section><section id="check"><h2>演出前檢查</h2>
+<ul class="checks">
+<li>切到正確的場次，場次名稱沒錯。</li>
+<li>每一軌都試播幾秒，沒有出現「找不到檔案」。</li>
+<li>電腦的喇叭、投影機聲音已經接好，音量先調到中間。</li>
+<li>試一次全部淡出，確認淡出秒數合適。</li>
+<li>按下鎖定。</li>
+<li>手機、平板開飛航模式或勿擾模式，避免來電打斷。</li>
+<li>公用電腦：資料夾已複製到桌面，不是從隨身碟直接播放。</li>
+</ul></section><section id="faq"><h2>常見問題</h2>
+<dl class="faq">
+<dt>出現「找不到檔案」</dt><dd>音樂檔被移動、改名或刪除了。按那一軌的 <span class="k">⚙ 設定</span> 重新選擇。攜帶版建議把音樂放在資料夾裡的「音樂」資料夾。</dd>
+<dt>出現「已經在執行中」</dt><dd>程式已經開著了，看一下下方工作列。同一台電腦一次只能開一個。</dd>
+<dt>按了沒有聲音</dt><dd>先看電腦或手機本身的音量、喇叭有沒有接好。iPhone 側邊的靜音開關打開時可能沒有聲音；網頁版第一次播放前要先點一下畫面。電腦版播不出聲音，請看安裝指南的「沒有聲音」那一節。</dd>
+<dt>按錯了改到設定</dt><dd>演出前先鎖定，就只能播放不能修改。</dd>
+<dt>切到 30 軌後場次不見了</dt><dd>20／30／40 軌的場次分開存放，切回原本的軌數就在。</dd>
+<dt>想讓按鈕上的字大一點</dt><dd>電腦版：<span class="k">⚙ 設定</span> › 文字大小。手機、平板：轉成橫向或用按鈕模式。</dd>
+</dl></section></main>
+</div>
+<footer class="credit"><div class="wrap">
+  <img src="icon-192.png" alt="">
+  <div>
+    <p class="who">設計：屏東縣復興國小 專輔老師 張育宏 與 Claude 共同協作</p>
+    <p>除了戲劇課程，學校活動展演與運動會的音樂播放都可以使用。　Email：<a href="mailto:yuhungcareu@gmail.com">yuhungcareu@gmail.com</a></p>
+    <p class="free">免費使用，請勿拿來營利。</p>
+  </div>
+</div></footer>
+<script>
+// 目錄跟著捲動標示目前的章節
+(function () {
+  var links = [].slice.call(document.querySelectorAll('.toc a')), map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      links.forEach(function (a) { a.classList.remove('on'); });
+      var a = map[e.target.id]; a.classList.add('on');
+      if (window.innerWidth <= 900) a.scrollIntoView({inline: 'center', block: 'nearest'});
+    });
+  }, {rootMargin: '-15% 0px -75% 0px'});
+  document.querySelectorAll('main section').forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body></html>
