@@ -1,6 +1,6 @@
 /* 戲劇音樂播放台 — Android / 網頁版 */
 'use strict';
-const VERSION = '2.7';
+const VERSION = '2.8';
 // edition.js sets window.EDITION: regular 20 tracks, or the 30-track 特別版 (own storage, so both can live side by side)
 const ED = Object.assign({ tracks: 20, id: '', label: '' }, window.EDITION || {});
 const TRACKS = ED.tracks, SES = 10;
@@ -178,7 +178,7 @@ class Track {
     const th = el('div', 'th');
     this.tNum = el('span', 'tn', String(this.i + 1)); this.tLoop = el('span', 'tl', '⟲'); this.tMark = el('span', 'tm');
     this.tMore = el('button', 'tmore', '⋯');
-    this.tMore.title = '更多：停止、淡出、循環、音量、設定、放進資料夾';
+    this.tMore.ariaLabel = '更多：停止、淡出、循環、音量、設定、放進資料夾';
     this.tMore.onclick = e => { e.stopPropagation(); if (!this.c.fileId) trackDialog(this); else trackActions(this); };
     th.append(this.tNum, this.tLoop, el('span', 'tsp'), this.tMark, this.tMore);
     this.tTitle = el('div', 'tt'); this.tTime = el('div', 'tti');
@@ -601,7 +601,7 @@ function folderEl(name) {
   const tile = el('div', 'ftile'), head = el('div', 'fhead');
   for (const box of [tile, head]) {
     const top = el('div', 'fh'), icon = el('span', 'fi', '📁'), nm = el('span', 'fn'), cnt = el('span', 'fc'), arrow = el('span', 'fa');
-    const more = el('button', 'tmore', '⋯'); more.title = '資料夾選單';
+    const more = el('button', 'tmore', '⋯'); more.ariaLabel = '資料夾選單';
     more.onclick = ev => { ev.stopPropagation(); folderActions(box._name); };
     top.append(icon, nm, cnt, arrow, more);
     const st = el('div', 'fs'), stop = el('button', 'fstop', '■ 停止');
@@ -763,7 +763,7 @@ function applyLayout() {
   const fit = isFit();
   document.body.classList.toggle('fit', fit);
   $('#layoutBtn').textContent = fit ? '☰' : '⊞';
-  $('#layoutBtn').title = fit ? '切換成清單' : '切換成一頁全覽';
+  $('#layoutBtn').ariaLabel = fit ? '切換成清單' : '切換成一頁全覽';
   if (fit) requestAnimationFrame(fitGrid);
 }
 /** choose columns × rows so all 20 tiles fill the space as large as possible */
@@ -881,7 +881,7 @@ function updateLockUi() {
   const L = !!scene().locked;
   document.body.classList.toggle('locked', L);
   const b = $('#lockBtn'); b.textContent = L ? '🔒' : '🔓'; b.classList.toggle('amber', L);
-  b.title = L ? '已鎖定：只能播放。按一下解鎖' : '確認並鎖定此場次';
+  b.ariaLabel = L ? '已鎖定：只能播放。按一下解鎖' : '確認並鎖定此場次';
   updateHeader();
 }
 async function toggleLock() {
@@ -1457,7 +1457,7 @@ async function switchEdition(o) {
 /* ------------------------------------------------------------------ web app (iPhone / iPad / browsers) */
 function setupWebApp() {
   if (otherEditions().length) {
-    const eb = $('#edBtn'); eb.hidden = false; eb.textContent = TRACKS + ' 軌 ⇄'; eb.title = '切換 20／30／40 軌版本';
+    const eb = $('#edBtn'); eb.hidden = false; eb.textContent = TRACKS + ' 軌 ⇄'; eb.ariaLabel = '切換 20／30／40 軌版本';
     eb.onclick = editionMenu;
   }
   if (!/^https?:/.test(location.protocol)) return;          // inside the Android app: nothing more to do
